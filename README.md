@@ -1,4 +1,4 @@
-# ABU Fleet Twin — Fleet Operations Console (v1.1)
+# ABU Fleet Twin — Fleet Operations Console (v1.2)
 
 Static website, one file. No build step, no server needed.
 
