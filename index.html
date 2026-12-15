@@ -1,0 +1,1850 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABU Fleet Twin — Fleet Operations Console</title>
+<meta name="claude:search" content="Operations console for a simulated campus robot fleet on a university lower-floor map. Robots drive between task stations and charging docks while four charging policies (simple, smart, cooperative booking, AI preview) run side by side. Live map, KPIs, analytics charts, saved days, robot library, station placement and project plan. A fleet manager / digital twin dashboard.">
+<meta name="description" content="Digital twin of a simulated campus robot fleet: battery, charging queue and two charging rules, using real robot datasheet values.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root, [data-theme="dark"] {
+    --bg: #0A0D14; --surface: #10141D; --surface-2: #151A25; --surface-3: #1C2230; --border: #1F2633; --border-2: #2A3343;
+    --text: #E7EAF1; --text-2: #A3ABBD; --text-3: #6C7589;
+    --accent: #6D7BFF; --accent-text: #A3ACFF; --accent-soft: rgba(109,123,255,.15); --on-accent: #FFFFFF;
+    --working: #34D399; --tocharge: #4EA8FF; --queue: #F5B23D; --charging: #B18CFF; --danger: #F2626B; --coop: #F472B6; --rule-simple: #22D3EE; --ai: #A3E635;
+    --map-bg: #0C1018; --map-grid: #131927; --map-road: #1B2231; --map-road-line: #2C3547; --map-bld: #131926; --map-bld-line: #263043;
+    --map-label: #7D879B; --map-hub: #161A2C; --shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px -12px rgba(0,0,0,.5);
+  }
+  [data-theme="light"] {
+    --bg: #F3F5F9; --surface: #FFFFFF; --surface-2: #F8F9FC; --surface-3: #EEF1F6; --border: #E3E7EF; --border-2: #D3D9E4;
+    --text: #111726; --text-2: #4A5468; --text-3: #8690A3;
+    --accent: #4F5BD5; --accent-text: #3D48C2; --accent-soft: rgba(79,91,213,.1); --on-accent: #FFFFFF;
+    --working: #12A16B; --tocharge: #2477E0; --queue: #D18A0B; --charging: #7C4DDB; --danger: #D93A44; --coop: #DB2777; --rule-simple: #0891B2; --ai: #4D7C0F;
+    --map-bg: #EDF0F5; --map-grid: #E3E7EE; --map-road: #FFFFFF; --map-road-line: #CDD4E0; --map-bld: #DCE2EB; --map-bld-line: #C6CEDB;
+    --map-label: #59637A; --map-hub: #E7E5F6; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 8px 24px -12px rgba(16,24,40,.12);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.5 'Inter', system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+  a { color: var(--accent-text); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .num, .mono { font-variant-numeric: tabular-nums; }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .st-working { color: var(--working); } .st-tocharge { color: var(--tocharge); } .st-queue { color: var(--queue); } .st-charging { color: var(--charging); }
+
+  /* ---------- Shell ---------- */
+  .shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh; background: linear-gradient(90deg, var(--surface) 223px, var(--border) 223px 224px, transparent 224px); }
+  .side { position: sticky; top: 0; height: 100vh; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 16px 12px; gap: 2px; }
+  .logo { display: flex; align-items: center; gap: 10px; padding: 2px 8px 18px; }
+  .logo b { font-size: 15px; font-weight: 700; letter-spacing: -.01em; display: block; }
+  .logo small { display: block; color: var(--text-3); font-size: 11.5px; }
+  .side-sec { font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .08em; padding: 12px 10px 6px; }
+  .nav-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text-2);
+             font-size: 13.5px; font-weight: 500; text-align: left; cursor: pointer; }
+  .nav-btn:hover { background: var(--surface-3); color: var(--text); }
+  .nav-btn[aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); }
+  .nav-btn .badge { margin-left: auto; font-size: 11px; padding: 0 7px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); }
+  .side-foot { margin-top: auto; display: grid; gap: 10px; padding: 12px 8px 4px; border-top: 1px solid var(--border); }
+  .side-foot small { color: var(--text-3); font-size: 11.5px; line-height: 1.45; }
+  .main { min-width: 0; display: flex; flex-direction: column; }
+
+  /* ---------- Top bar ---------- */
+  .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 24px;
+            background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+  .crumb small { display: block; color: var(--text-3); font-size: 12px; }
+  .crumb h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+  .btn { height: 34px; display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-2);
+         background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: var(--surface-3); }
+  .btn svg.i { width: 16px; height: 16px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); min-width: 92px; justify-content: center; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.icon { width: 34px; padding: 0; justify-content: center; }
+  .btn.ghost { background: none; border-color: transparent; color: var(--text-2); }
+  .btn.ghost:hover { background: var(--surface-3); color: var(--text); }
+  .btn.sm { height: 28px; font-size: 12.5px; padding: 0 10px; }
+  .btn.danger:hover { color: var(--danger); border-color: var(--danger); }
+  .seg { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border-2); border-radius: 9px; background: var(--surface-2); }
+  .seg button { height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--text-2); font-size: 12.5px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border-2), 0 1px 2px rgba(0,0,0,.2); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+  .stepper { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 3px 0 10px; border: 1px solid var(--border-2); border-radius: 9px; background: var(--surface-2); font-size: 12.5px; color: var(--text-2); }
+  .stepper button { width: 26px; height: 26px; border: 0; border-radius: 6px; background: var(--surface-3); cursor: pointer; }
+  .stepper button:hover { background: var(--border-2); }
+  .stepper b { min-width: 14px; text-align: center; color: var(--text); }
+  .clockbox { display: flex; align-items: center; gap: 14px; padding-left: 14px; border-left: 1px solid var(--border); }
+  .clock { font: 600 22px/1 'JetBrains Mono', monospace; letter-spacing: -.02em; }
+  .daybar { width: 104px; font-size: 11.5px; color: var(--text-3); }
+  .track { height: 4px; margin-top: 5px; background: var(--surface-3); border-radius: 2px; overflow: hidden; }
+  .fill { height: 100%; width: 0; background: var(--accent); border-radius: 2px; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); }
+  .status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .status.run { color: var(--working); background: color-mix(in srgb, var(--working) 14%, transparent); }
+  .status.run i { animation: blink 1.2s ease-in-out infinite; }
+  .status.done { color: var(--accent-text); background: var(--accent-soft); }
+  .status.pause { color: var(--queue); background: color-mix(in srgb, var(--queue) 14%, transparent); }
+  .status.estop { color: var(--danger); background: color-mix(in srgb, var(--danger) 16%, transparent); }
+  /* E-stop button (FR-31): always visible in the top bar, one click, no confirmation */
+  .btn.estop { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 700; letter-spacing: .05em; }
+  .btn.estop:hover { filter: brightness(1.08); background: var(--danger); }
+  .btn.estop.on { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* ---------- Pages & cards ---------- */
+  .page { padding: 20px 24px 32px; display: flex; flex-direction: column; gap: 16px; }
+  .page[hidden] { display: none; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; min-width: 0; box-shadow: var(--shadow); }
+  .card-h { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--border); min-height: 52px; }
+  .card-h h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .card-h .sub { font-size: 12px; color: var(--text-3); }
+  .card-h .right { margin-left: auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .card-b { padding: 14px 16px; }
+  .muted { color: var(--text-3); }
+
+  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+  .kpi { padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 1px; }
+  .kpi .lbl { font-size: 12px; color: var(--text-2); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi .val { font-size: 24px; font-weight: 650; line-height: 1.25; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .kpi .bestpill { display: inline-block; vertical-align: middle; margin-left: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0; padding: 1px 8px; border-radius: 999px;
+                    color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); white-space: nowrap; }
+  .kpi .val small { font-size: 13px; color: var(--text-3); font-weight: 500; letter-spacing: 0; }
+  .kpi .cmp { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi .cmp b { font-weight: 600; color: var(--text-2); }
+  .kpi .cmp b.good { color: var(--working); } .kpi .cmp b.bad { color: var(--danger); }
+  .kpi .viz { height: 30px; margin-top: 6px; }
+  .kpi .viz svg { width: 100%; height: 30px; display: block; overflow: visible; }
+  .bars { display: grid; gap: 4px; padding-top: 2px; }
+  .bars div { height: 5px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+  .bars i { display: block; height: 100%; border-radius: 3px; }
+
+  .live-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: stretch; }
+  .mapbox { position: relative; height: clamp(380px, calc(100vh - 430px), 640px); background: var(--map-bg); border-radius: 0 0 12px 12px; overflow: hidden; }
+  .mapbox svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); cursor: pointer; user-select: none; }
+  .toggle input { accent-color: var(--accent); margin: 0; }
+  /* Map mode: big map + robots only (presentation). E-stop stays visible (FR-31). */
+  body.mapmode .side, body.mapmode .kpis, body.mapmode .insp, body.mapmode #page-live > .card, body.mapmode .crumb small,
+  body.mapmode #restart, body.mapmode #speed, body.mapmode .stepper, body.mapmode #newDay, body.mapmode #export,
+  body.mapmode .daybar, body.mapmode .card-h .toggle { display: none !important; }
+  body.mapmode .shell { grid-template-columns: 1fr; background: none; }
+  body.mapmode .topbar { padding: 8px 20px; }
+  body.mapmode .page { padding: 12px 16px 16px; }
+  body.mapmode .live-grid { grid-template-columns: 1fr; }
+  body.mapmode .mapbox { height: calc(100vh - 140px); max-height: none; }
+  .mm-working { display: none; font-size: 13px; color: var(--text-2); padding: 0 6px; white-space: nowrap; }
+  .mm-working b { color: var(--working); font-size: 16px; }
+  body.mapmode .mm-working { display: inline-flex; align-items: center; gap: 6px; }
+  .btn.mm-on { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+  /* charging station rings (FR-30 style): fill = battery of the robot on the station, tick = where charging stops */
+  .rings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .ring { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); }
+  .ring.click { cursor: pointer; } .ring.click:hover { border-color: var(--border-2); }
+  .ring svg { width: 74px; height: 74px; display: block; }
+  .ring .rt { fill: none; stroke: var(--surface-3); stroke-width: 7; }
+  .ring .rv { fill: none; stroke: var(--charging); stroke-width: 7; stroke-linecap: round; transition: stroke-dasharray .3s; }
+  .ring .tk { stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; }
+  .ring .id { fill: var(--text); font: 700 13px 'Inter', sans-serif; } .ring .pc { fill: var(--text-2); font: 600 11px 'Inter', sans-serif; }
+  .ring .fr { fill: var(--text-3); font: 600 11.5px 'Inter', sans-serif; }
+  .ring small { font-size: 11px; color: var(--text-3); }
+  .ring.free svg { opacity: .55; }
+  .rings.jam .ring { border-color: color-mix(in srgb, var(--queue) 60%, transparent); }
+  .rings.jam .ring .rt { stroke: color-mix(in srgb, var(--queue) 28%, var(--surface-3)); }
+  .jamnote { font-size: 12px; color: var(--queue); font-weight: 600; margin-top: 6px; }
+  /* small copy of the rings over the map in map mode */
+  .mm-chargers { display: none; position: absolute; top: 12px; right: 12px; z-index: 4; width: 260px; padding: 10px; border-radius: 12px;
+                 background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--border-2); box-shadow: var(--shadow); }
+  body.mapmode .mm-chargers { display: block; }
+  .mm-chargers .sec-title { margin-bottom: 6px; }
+  .mm-chargers .ring svg { position: static; inset: auto; width: 60px; height: 60px; }
+  /* hover / tap info box on the map */
+  .tip { position: absolute; z-index: 5; pointer-events: none; min-width: 170px; padding: 9px 11px; border-radius: 9px; font-size: 12.5px; line-height: 1.45;
+         background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--border-2); box-shadow: var(--shadow); display: none; }
+  .tip.show { display: block; }
+  .tip b { font-size: 13.5px; } .tip .mut { color: var(--text-3); } .tip .row { display: flex; justify-content: space-between; gap: 14px; }
+  .maphint { position: absolute; right: 12px; bottom: 12px; font-size: 11.5px; color: var(--text-3); background: color-mix(in srgb, var(--surface) 85%, transparent); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
+
+  /* map svg classes (theme-aware) */
+  .m-bg { fill: var(--map-bg); } .m-gridline { stroke: var(--map-grid); }
+  .m-road { stroke: var(--map-road); } .m-roadline { stroke: var(--map-road-line); }
+  .m-node { fill: var(--map-bg); stroke: var(--map-road-line); }
+  .m-bld { fill: var(--map-bld); stroke: var(--map-bld-line); }
+  .m-label { fill: var(--map-label); font: 600 12.5px 'Inter', sans-serif; }
+  .m-sublabel { fill: var(--text-3); font: 500 10.5px 'Inter', sans-serif; }
+  svg.nolabels .m-label, svg.nolabels .m-sublabel { display: none; }
+  .m-hub { fill: var(--map-hub); stroke: color-mix(in srgb, var(--charging) 45%, transparent); }
+  .m-hubtext { fill: var(--charging); font: 600 11.5px 'Inter', sans-serif; }
+  .m-qtext { fill: var(--queue); font: 600 11px 'Inter', sans-serif; }
+  .m-pad { fill: var(--surface); stroke: var(--border-2); stroke-width: 1.5; }
+  .m-pad.busy { stroke: var(--charging); fill: color-mix(in srgb, var(--charging) 16%, var(--surface)); }
+  .m-padno { fill: var(--text-3); font: 600 9px 'Inter', sans-serif; }
+  .m-trail { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: .35; }
+  .m-trail.st-working { stroke: var(--working); } .m-trail.st-tocharge { stroke: var(--tocharge); }
+  .m-shadow { fill: rgba(0,0,0,.25); }
+  .m-rtrack { fill: var(--surface); stroke: var(--border-2); stroke-width: 3; }
+  .m-rarc { fill: none; stroke-width: 3; stroke-linecap: round; }
+  .m-rarc.hi { stroke: var(--working); } .m-rarc.mid { stroke: var(--queue); } .m-rarc.lo { stroke: var(--danger); }
+  .m-rcore { stroke: var(--surface); stroke-width: 1.5; }
+  .m-rcore.st-working { fill: var(--working); } .m-rcore.st-tocharge { fill: var(--tocharge); } .m-rcore.st-queue { fill: var(--queue); } .m-rcore.st-charging { fill: var(--charging); }
+  .m-rid { fill: var(--text); font: 700 10px 'Inter', sans-serif; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; }
+  svg.noids .m-rid { display: none; }
+  .m-sel { fill: none; stroke: var(--accent); stroke-width: 2; }
+  /* route of a robot heading to the charger (drawn from its planned path) */
+  .m-route { fill: none; stroke: var(--tocharge); stroke-width: 2; stroke-dasharray: 6 5; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+  .m-routeend { fill: var(--tocharge); opacity: .85; }
+  svg.noroutes .m-route, svg.noroutes .m-routeend { display: none; }
+  /* low battery warning: below 20% and not on a charger, a soft red pulse around the robot */
+  .m-low { fill: none; stroke: var(--danger); stroke-width: 2.5; opacity: 0; }
+  .m-low.on { animation: lowpulse 1.1s ease-in-out infinite; }
+  @keyframes lowpulse { 0%, 100% { opacity: .15; } 50% { opacity: .95; } }
+  .m-stop { fill: none; stroke: var(--danger); stroke-width: 2.5; stroke-dasharray: 4 3; display: none; }
+  svg.estopped .m-stop { display: inline; }
+
+  /* inspector */
+  .insp { display: flex; flex-direction: column; }
+  .insp .card-b { display: grid; gap: 16px; align-content: start; }
+  .ins-head { display: flex; align-items: center; gap: 12px; }
+  .rbadge { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; font-size: 14px;
+            background: color-mix(in srgb, currentColor 16%, transparent); flex: none; }
+  .ins-head b { display: block; font-size: 15px; }
+  .ins-head small { color: var(--text-3); font-size: 12.5px; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px;
+          background: color-mix(in srgb, currentColor 14%, transparent); white-space: nowrap; }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .gauge-row { display: grid; grid-template-columns: 112px 1fr; gap: 16px; align-items: center; }
+  .gauge { position: relative; width: 112px; height: 112px; }
+  .gauge svg { width: 112px; height: 112px; transform: rotate(-90deg); }
+  .gauge .g-track { fill: none; stroke: var(--surface-3); stroke-width: 9; }
+  .gauge .g-val { fill: none; stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray .2s; }
+  .gauge .g-txt { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+  .gauge .g-txt b { font-size: 24px; font-weight: 700; letter-spacing: -.02em; display: block; line-height: 1; }
+  .gauge .g-txt small { font-size: 11px; color: var(--text-3); }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .kv.one { grid-template-columns: 1fr; gap: 8px; }
+  .kv div small { display: block; font-size: 11.5px; color: var(--text-3); }
+  .kv div b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sec-title { font-size: 11.5px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .statebar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--surface-3); gap: 2px; }
+  .statebar i { display: block; height: 100%; transition: flex-grow .3s; }
+  .statelegend { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 10px; font-size: 12.5px; color: var(--text-2); }
+  .statelegend span { display: flex; align-items: center; gap: 7px; } .statelegend b { margin-left: auto; color: var(--text); font-variant-numeric: tabular-nums; }
+  .rows { display: grid; gap: 6px; }
+  .srow { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); font-size: 12.5px; cursor: default; }
+  .srow.click { cursor: pointer; } .srow.click:hover { border-color: var(--border-2); }
+  .srow .tag { font-size: 11px; font-weight: 600; color: var(--text-3); width: 22px; }
+  .srow b { font-weight: 600; }
+  .srow .r { margin-left: auto; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .minibar { width: 56px; height: 5px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+  .minibar i { display: block; height: 100%; border-radius: 3px; }
+  canvas.chart { width: 100%; display: block; }
+
+  /* tabs + tables */
+  .tabs { display: flex; gap: 18px; }
+  .tabs button { background: none; border: 0; padding: 15px 0 13px; margin: -12px 0 -13px; border-bottom: 2px solid transparent; color: var(--text-2);
+                 font-size: 13.5px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+  .tabs button:hover { color: var(--text); }
+  .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  .tabs .count { font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); }
+  .tblwrap { overflow: auto; max-height: 420px; }
+  table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tbl th { position: sticky; top: 0; background: var(--surface); text-align: left; font-size: 11.5px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em;
+            padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; z-index: 1; }
+  .tbl th.sort { cursor: pointer; user-select: none; } .tbl th.sort:hover { color: var(--text); }
+  .tbl th .arr { opacity: .8; margin-left: 4px; }
+  .tbl td { padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; font-variant-numeric: tabular-nums; vertical-align: middle; }
+  .tbl tbody tr:last-child td { border-bottom: 0; }
+  .tbl tbody tr.click { cursor: pointer; }
+  .tbl tbody tr:hover { background: var(--surface-2); }
+  .tbl tbody tr.sel { background: var(--accent-soft); }
+  .tbl td.wrap { white-space: normal; min-width: 160px; }
+  .tbl .r { text-align: right; } .tbl th.r { text-align: right; }
+  .tbl .win { color: var(--working); font-weight: 600; }
+  .batt { display: inline-flex; align-items: center; gap: 8px; }
+  .batt .minibar { width: 70px; }
+  .log { list-style: none; margin: 0; padding: 4px 0; max-height: 420px; overflow: auto; font-size: 13px; }
+  .log li { display: grid; grid-template-columns: 54px 18px 1fr; gap: 8px; align-items: center; padding: 7px 16px; border-bottom: 1px solid var(--border); }
+  .log li:last-child { border-bottom: 0; }
+  .log time { color: var(--text-3); font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+  .log .ev { width: 8px; height: 8px; border-radius: 50%; background: currentColor; justify-self: center; }
+  .empty { padding: 28px 16px; text-align: center; color: var(--text-3); font-size: 13px; }
+  .msggrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; padding: 16px; }
+  .msggrid .box { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--surface-2); }
+  .msggrid .box small { color: var(--text-3); font-size: 12px; display: block; }
+  .msggrid .box b { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .msggrid .box span { font-size: 12px; color: var(--text-3); margin-left: 6px; }
+  .note { font-size: 12.5px; color: var(--text-3); padding: 0 16px 16px; }
+
+  /* analytics */
+  .an-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .an-grid canvas.chart { height: 220px; }
+  .an-sec { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 6px 0 -4px; display: flex; align-items: center; gap: 8px; }
+  .an-sec span { font-weight: 400; color: var(--text-3); font-size: 12px; }
+  .sched { display: grid; gap: 6px; }
+  .sched-row { display: grid; grid-template-columns: 24px 1fr; gap: 8px; align-items: center; font-size: 11px; color: var(--text-3); font-weight: 600; }
+  .sched-track { position: relative; height: 22px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+  .sched-track i { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--text); display: flex; align-items: center; padding: 0 5px; overflow: hidden; white-space: nowrap; }
+  .sched-axis { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-3); padding-left: 32px; }
+  .resv { padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--coop) 10%, transparent); border: 1px solid color-mix(in srgb, var(--coop) 30%, transparent); font-size: 12.5px; }
+  .resv b { color: var(--text); }
+  .tbl td.rule, .tbl th.rule { white-space: nowrap; }
+  .chartlegend { display: flex; gap: 14px; font-size: 12px; color: var(--text-2); }
+  .chartlegend span { display: inline-flex; align-items: center; gap: 6px; }
+  .chartlegend i { width: 14px; height: 2px; display: inline-block; border-radius: 1px; }
+  .chartlegend i.dash { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px) !important; height: 2px; }
+
+  /* fleet & model pages */
+  .formgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: end; }
+  .formgrid label { display: grid; gap: 5px; font-size: 12.5px; color: var(--text-2); font-weight: 500; }
+  .formgrid input, .formgrid select { height: 36px; background: var(--surface-2); border: 1px solid var(--border-2); border-radius: 8px; padding: 0 10px; }
+  .formgrid input:focus, .formgrid select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .msg { font-size: 12.5px; margin-top: 10px; min-height: 18px; } .msg.err { color: var(--danger); } .msg.ok { color: var(--working); }
+  .tag2 { font-size: 12px; color: var(--text-3); }
+  .rules { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 1400px) { .rules { grid-template-columns: 1fr; } }
+  .rule { padding: 18px 20px; position: relative; overflow: hidden; }
+  .rule::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); }
+  .rule h3 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .rule .lead { color: var(--text-3); font-size: 13px; margin: 0 0 12px; }
+  .rule ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+  .rule ol li::marker { color: var(--c); font-weight: 600; }
+  .rule .why { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); color: var(--text-2); font-size: 13px; }
+  .params { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .params span { font-size: 12px; padding: 3px 9px; border-radius: 6px; background: var(--surface-3); color: var(--text-2); }
+  .params b { color: var(--text); font-weight: 600; }
+  .notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 1180px) { .notes { grid-template-columns: 1fr 1fr; } }
+  .notes .card { padding: 14px 16px; box-shadow: none; }
+  .notes b { display: block; font-size: 13.5px; margin-bottom: 4px; }
+  .notes p { margin: 0; color: var(--text-2); font-size: 13px; }
+
+  /* modal + toast */
+  .modal { position: fixed; inset: 0; z-index: 60; display: none; place-items: center; background: rgba(5,8,14,.6); backdrop-filter: blur(4px); padding: 16px; }
+  .modal.open { display: grid; }
+  .modal .card { width: min(760px, 100%); max-height: calc(100vh - 32px); overflow: auto; animation: pop .2s ease both; }
+  /* end-of-day result: three rule cards + one headline */
+  .res-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px 16px 6px; }
+  .res-card { position: relative; border: 1px solid var(--border-2); border-radius: 12px; padding: 12px 14px 12px 16px; background: var(--surface-2); overflow: hidden; }
+  .res-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
+  .res-card.best { border-color: var(--c); box-shadow: 0 0 0 1px var(--c); }
+  .res-card .nm { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; }
+  .res-card .badge { margin-left: auto; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--c); color: var(--bg); }
+  .res-card .big { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .res-card .big small { font-size: 14px; color: var(--text-3); font-weight: 500; }
+  .res-card .lbl2 { font-size: 11.5px; color: var(--text-3); }
+  .res-card .q { margin-top: 6px; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .res-card .q b { color: var(--text); }
+  .res-head { margin: 8px 16px 12px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; line-height: 1.5; }
+  .res-head b { font-weight: 700; }
+  .res-more { padding: 0 16px; font-size: 11.5px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .07em; margin-top: 4px; }
+  @media (max-width: 700px) { .res-cards { grid-template-columns: 1fr; } }
+  .savebar { display: flex; gap: 8px; align-items: center; margin-right: auto; }
+  .savebar input { height: 34px; width: 210px; background: var(--surface-2); border: 1px solid var(--border-2); border-radius: 8px; padding: 0 10px; }
+  .savebar input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  /* saved days page */
+  .sv-actions { display: flex; gap: 8px; align-items: center; }
+  .tbl td input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+  .delta.good { color: var(--working); font-weight: 600; } .delta.bad { color: var(--danger); font-weight: 600; } .delta { color: var(--text-3); }
+  .cmpcell { white-space: nowrap; } .cmpcell .arrow { color: var(--text-3); margin: 0 4px; }
+  .modal h3 { margin: 0; font-size: 17px; }
+  .modal .foot { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+  .toast { position: fixed; left: 50%; bottom: 24px; z-index: 70; transform: translate(-50%, 12px); opacity: 0; pointer-events: none; transition: .2s;
+           background: var(--surface); border: 1px solid var(--border-2); border-radius: 10px; padding: 10px 14px; font-size: 13px; box-shadow: var(--shadow); max-width: 90vw; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.ok { border-left: 3px solid var(--working); } .toast.err { border-left: 3px solid var(--danger); }
+
+  @keyframes blink { 50% { opacity: .3; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.99); } to { opacity: 1; transform: none; } }
+  @media (max-width: 1400px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 1180px) {
+    .shell { grid-template-columns: 1fr; background: none; }
+    .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--border); }
+    .logo { padding: 0 12px 0 4px; } .side-sec, .side-foot small { display: none; }
+    .nav-btn { width: auto; } .side-foot { margin: 0 0 0 auto; border: 0; padding: 0; }
+    .live-grid, .an-grid, .rules { grid-template-columns: 1fr; }
+    .mapbox { height: 62vw; min-height: 320px; }
+  }
+  @media (max-width: 700px) { .kpis { grid-template-columns: 1fr 1fr; } .clockbox { border: 0; padding: 0; } .page, .topbar { padding-left: 14px; padding-right: 14px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  .m-room { fill: var(--map-bld); stroke: var(--map-bld-line); }
+  .m-court { fill: color-mix(in srgb, var(--working) 6%, transparent); stroke: color-mix(in srgb, var(--working) 35%, transparent); }
+  .m-floor { fill: color-mix(in srgb, var(--map-bld) 35%, var(--map-bg)); stroke: var(--map-bld-line); stroke-width: 2; }
+  .m-nogo { fill: url(#nogo); stroke: var(--danger); stroke-width: 1.2; }
+  .m-nogotext { fill: var(--danger); font: 700 11px 'Inter', sans-serif; }
+  .m-st { fill: var(--map-bg); stroke: var(--tocharge); stroke-width: 2; }
+  .m-sttext { fill: var(--tocharge); font: 700 11px 'JetBrains Mono', monospace; }
+  .m-pad.c4 { stroke-dasharray: 3 2; stroke: var(--queue); }
+  .m-c4text { fill: var(--queue); font: 700 10.5px 'Inter', sans-serif; }
+  .m-dash { fill: none; stroke: var(--map-bld-line); stroke-dasharray: 4 4; }
+  .m-arrow { stroke: var(--danger); stroke-width: 2; fill: none; }
+  .st-dock { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; }
+  .st-dock input { accent-color: var(--queue); width: 16px; height: 16px; }
+  .kpi3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 16px; }
+  .kpi3 > div { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .kpi3 b { display: block; font: 600 22px 'JetBrains Mono', monospace; }
+  .kpi3 small { color: var(--text-3); font-size: 12px; }
+  .plan-new { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px; }
+  .plan-new > div, .phase { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 13px; color: var(--text-2); }
+  .plan-new b, .phase b { display: block; color: var(--text); margin-bottom: 4px; font-size: 14px; }
+  .phases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 0 16px 16px; }
+  .phase.now { border-color: var(--accent); }
+  .phase small { display: block; color: var(--text-3); margin-bottom: 6px; }
+  .phase ul { margin: 0; padding-left: 18px; } .phase li { margin: 2px 0; }
+  .mbadge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--working) 16%, transparent); color: var(--working); margin-left: 6px; }
+  .pnote { padding: 0 16px 16px; color: var(--text-2); font-size: 13px; margin: 0; }
+  @media (max-width: 1100px) { .kpi3, .plan-new, .phases, .res-cards { grid-template-columns: 1fr 1fr; } }
+  .pinfo { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 6px; border-radius: 50%; border: 1px solid var(--border-2);
+    font: 700 10px 'Inter', sans-serif; color: var(--text-3); cursor: help; vertical-align: 1px; }
+  .pinfo:hover, .pinfo:focus-visible { color: var(--text); border-color: var(--text-2); outline: none; }
+  .ptip { position: fixed; z-index: 60; width: 290px; padding: 11px 13px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-2);
+    box-shadow: var(--shadow); font-size: 12.5px; line-height: 1.5; color: var(--text-2); display: none; pointer-events: none; }
+  .ptip.show { display: block; }
+  .ptip b { display: flex; align-items: center; gap: 7px; color: var(--text); font-size: 13px; margin-bottom: 4px; }
+  .ptip b i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-live" viewBox="0 0 24 24"><path d="M3 6.5l6-3 6 3 6-3v14l-6 3-6-3-6 3z"/><path d="M9 3.5v14M15 6.5v14"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/></symbol>
+  <symbol id="i-robot" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="10" rx="2.5"/><path d="M12 8V4.5M9.5 13h.01M14.5 13h.01M2.5 12v3M21.5 12v3"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 016.5 3H19v15H6.5A1.5 1.5 0 005 19.5z"/><path d="M5 19.5A1.5 1.5 0 006.5 21H19"/><path d="M9 7h6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4 12a8 8 0 102.3-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><path d="M3 7h3.5l10 10H21M3 17h3.5l3-3M14 10l2.5-3H21M18.5 4.5L21 7l-2.5 2.5M18.5 14.5L21 17l-2.5 2.5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></symbol>
+</svg>
+
+<div class="shell">
+  <aside class="side" aria-label="Main navigation">
+    <div class="logo">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+        <rect width="34" height="34" rx="9" fill="var(--accent)"/>
+        <circle cx="17" cy="17" r="8" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="36 14" transform="rotate(-90 17 17)" stroke-linecap="round"/>
+        <circle cx="17" cy="17" r="2.8" fill="#fff"/>
+      </svg>
+      <div><b>ABU Fleet Twin</b><small>Operations console</small></div>
+    </div>
+    <div class="side-sec">Monitor</div>
+    <button class="nav-btn" data-page="live" aria-current="page"><svg class="i"><use href="#i-live"/></svg>Live operations</button>
+    <button class="nav-btn" data-page="analytics"><svg class="i"><use href="#i-chart"/></svg>Analytics</button>
+    <button class="nav-btn" data-page="saved"><svg class="i"><use href="#i-book"/></svg>Saved days <span class="badge" id="navSavedCount">0</span></button>
+    <div class="side-sec">Configure</div>
+    <button class="nav-btn" data-page="fleet"><svg class="i"><use href="#i-robot"/></svg>Fleet <span class="badge" id="navFleetCount">10</span></button>
+    <button class="nav-btn" data-page="model"><svg class="i"><use href="#i-book"/></svg>Rules and model</button>
+    <button class="nav-btn" data-page="stations"><svg class="i"><use href="#i-live"/></svg>Stations</button>
+    <div class="side-sec">Project</div>
+    <button class="nav-btn" data-page="plan"><svg class="i"><use href="#i-chart"/></svg>Plan</button>
+    <div class="side-sec">Tools</div>
+    <button class="nav-btn" id="export" title="Download the library, fleet, results and timeline as an Excel file"><svg class="i"><use href="#i-dl"/></svg>Export to Excel</button>
+    <button class="nav-btn" id="newDay" title="Start a new random day (new starting batteries and work)"><svg class="i"><use href="#i-dice"/></svg>New random day</button>
+    <div class="side-foot">
+      <button class="btn ghost" id="themeBtn" style="justify-content:flex-start"><svg class="i"><use href="#i-sun"/></svg><span>Light theme</span></button>
+      <small>Group 9 · Ankara Bilim University<br>Graduation project · v1.1</small>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb"><small id="crumbSec">Monitor</small><h1 id="pageTitle">Live operations <span class="status" id="status"><i></i><span id="statusText">Ready</span></span></h1></div>
+      <div class="controls">
+        <button class="btn primary" id="play"><svg class="i"><use href="#i-play"/></svg><span>Start</span></button>
+        <button class="btn" id="restart" title="Restart the same day from 07:00 (R)"><svg class="i"><use href="#i-restart"/></svg>Restart</button>
+        <div class="seg" role="group" aria-label="Simulation speed" id="speed">
+          <button data-speed="5" aria-pressed="false" title="5 simulated minutes per second">Slow</button>
+          <button data-speed="15" aria-pressed="true" title="15 simulated minutes per second">Normal</button>
+          <button data-speed="45" aria-pressed="false" title="45 simulated minutes per second">Fast</button>
+          <button data-speed="120" aria-pressed="false" title="120 simulated minutes per second">Max</button>
+        </div>
+        <div class="seg" role="group" aria-label="Charging rule shown" id="policy">
+          <button data-policy="baseline" aria-pressed="false"><span class="dot" style="background:var(--rule-simple)"></span>Simple<span class="pinfo" data-info="baseline" tabindex="0" role="img" aria-label="How the Simple policy works">i</span></button>
+          <button data-policy="smart" aria-pressed="true"><span class="dot" style="background:var(--accent)"></span>Smart<span class="pinfo" data-info="smart" tabindex="0" role="img" aria-label="How the Smart policy works">i</span></button>
+          <button data-policy="coop" aria-pressed="false"><span class="dot" style="background:var(--coop)"></span>Cooperative<span class="pinfo" data-info="coop" tabindex="0" role="img" aria-label="How the Cooperative policy works">i</span></button>
+          <button data-policy="ai" aria-pressed="false"><span class="dot" style="background:var(--ai)"></span>AI engine<span class="pinfo" data-info="ai" tabindex="0" role="img" aria-label="How the AI engine policy works">i</span></button>
+        </div>
+        <div class="stepper" aria-label="Hub docks">Hub docks
+          <button id="chMinus" aria-label="Remove a hub dock">−</button><b id="chCount">3</b><button id="chPlus" aria-label="Add a hub dock">+</button>
+        </div>
+        <label class="st-dock" title="Extra dock at the north courtyard junction"><input type="checkbox" id="c4" checked>C4 dock</label>
+        <div class="clockbox">
+          <div class="daybar"><span id="dayLabel">Day 0%</span><div class="track"><div class="fill" id="dayFill"></div></div></div>
+          <div class="clock" id="clock">07:00</div>
+        </div>
+        <span class="mm-working" id="mmWorking">Working <b id="mmWorkN">10</b>/<span id="mmWorkT">10</span></span>
+        <button class="btn estop" id="estop" aria-pressed="false" title="Emergency stop: stops every robot at once">E-STOP</button>
+      </div>
+    </header>
+
+    <!-- ================= LIVE ================= -->
+    <main class="page" id="page-live">
+      <section class="kpis" id="kpis" aria-label="Key metrics"></section>
+      <div class="live-grid">
+        <section class="card" aria-label="Campus map">
+          <div class="card-h">
+            <h2>Lower floor</h2><span class="sub" id="mapSub">Smart rule</span>
+            <div class="right">
+              <div class="legend">
+                <span><i class="dot" style="background:var(--working)"></i>Working</span>
+                <span><i class="dot" style="background:var(--tocharge)"></i>To charger</span>
+                <span><i class="dot" style="background:var(--queue)"></i>In queue</span>
+                <span><i class="dot" style="background:var(--charging)"></i>Charging</span>
+                <span><i class="dot" style="background:var(--tocharge);outline:2px solid var(--map-bg)"></i>Task station</span>
+              </div>
+              <label class="toggle"><input type="checkbox" id="lyTrails" checked>Trails</label>
+              <label class="toggle"><input type="checkbox" id="lyLabels" checked>Rooms</label>
+              <label class="toggle"><input type="checkbox" id="lyIds" checked>IDs</label>
+              <label class="toggle"><input type="checkbox" id="lyRoutes" checked>Routes</label>
+              <button class="btn sm" id="mapMode" title="Big map, robots only (M) · Esc to exit">Map mode</button>
+            </div>
+          </div>
+          <div class="mapbox">
+            <svg id="map" viewBox="0 0 1000 660" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Lower-floor map with robots, task stations and charging docks"></svg>
+            <div class="maphint">Maltepe lower-floor kroki · distances in px until the final drawing · click a robot for details</div>
+            <div class="tip" id="tip" role="tooltip"></div>
+            <div class="mm-chargers" id="mmChargers" aria-label="Charging stations"></div>
+          </div>
+        </section>
+        <section class="card insp" aria-label="Inspector">
+          <div class="card-h"><h2 id="inspTitle">Fleet overview</h2><div class="right"><button class="btn ghost sm" id="inspClear" hidden><svg class="i"><use href="#i-x"/></svg>Close</button></div></div>
+          <div class="card-b" id="insp"></div>
+        </section>
+      </div>
+      <section class="card" aria-label="Fleet details">
+        <div class="card-h">
+          <div class="tabs" role="tablist">
+            <button role="tab" data-dock="fleet" aria-selected="true">Fleet <span class="count" id="dockFleetCount">10</span></button>
+            <button role="tab" data-dock="log" aria-selected="false">Event log</button>
+            <button role="tab" data-dock="msgs" aria-selected="false">Message traffic</button>
+          </div>
+          <div class="right"><span class="sub" id="dockSub">Click a column to sort · click a row to inspect</span></div>
+        </div>
+        <div id="dock-fleet" class="tblwrap"><table class="tbl" id="fleetTbl"><thead></thead><tbody></tbody></table></div>
+        <div id="dock-log" hidden><ol class="log" id="log"></ol></div>
+        <div id="dock-msgs" hidden>
+          <div class="tblwrap" style="max-height:none"><table class="tbl" id="msgTbl"></table></div>
+          <p class="note" style="padding-top:12px">Telemetry (robot → server) is sent once per second by every robot (SRS FR-05). Control (server → robot) are commands: go charge, start charging, back to work. Robot-to-robot messages exist only in the cooperative rule: each dock booking is broadcast to the fleet through the MQTT broker (SRS FR-24), and a robot with spare battery can give up its slot to a robot that needs it. Priority: control and robot-to-robot high (QoS 1, DSCP EF), telemetry low (QoS 0, best effort); the real network layer comes in spring.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- ================= ANALYTICS ================= -->
+    <main class="page" id="page-analytics" hidden>
+      <section class="card" aria-label="Summary">
+        <div class="card-h"><h2>Rule comparison</h2><span class="sub" id="anSub">Same robots, same starting batteries · only the charging rule differs</span></div>
+        <div class="tblwrap" style="max-height:none"><table class="tbl" id="sumTbl"></table></div>
+      </section>
+      <div class="an-grid">
+        <section class="card"><div class="card-h"><h2>Robots working</h2><div class="right chartlegend" data-legend></div></div><div class="card-b"><canvas class="chart" id="anWork"></canvas></div></section>
+        <section class="card"><div class="card-h"><h2>Availability so far</h2><div class="right chartlegend" data-legend></div></div><div class="card-b"><canvas class="chart" id="anAvail"></canvas></div></section>
+        <section class="card"><div class="card-h"><h2>Robots in queue</h2><div class="right chartlegend" data-legend></div></div><div class="card-b"><canvas class="chart" id="anQueue"></canvas></div></section>
+        <section class="card"><div class="card-h"><h2>Stations in use</h2><div class="right chartlegend" data-legend></div></div><div class="card-b"><canvas class="chart" id="anUtil"></canvas></div></section>
+      </div>
+      <div class="an-sec">Electricity <span>· updates live while the day runs · grid energy = battery energy charged ÷ 90% charger efficiency</span></div>
+      <div class="an-grid">
+        <section class="card"><div class="card-h"><h2>Grid energy so far (kWh)</h2><div class="right chartlegend" data-legend></div></div><div class="card-b"><canvas class="chart" id="anEnergy"></canvas></div></section>
+        <section class="card"><div class="card-h"><h2>Grid power (W, 15-min average)</h2><div class="right chartlegend" data-legend></div></div><div class="card-b"><canvas class="chart" id="anPower"></canvas></div></section>
+      </div>
+      <section class="card" aria-label="Per robot">
+        <div class="card-h"><h2>Per robot</h2><span class="sub">Working share of the day, queue minutes, charges and energy used under each rule</span></div>
+        <div class="tblwrap"><table class="tbl" id="robotTbl"></table></div>
+      </section>
+    </main>
+
+    <!-- ================= FLEET ================= -->
+    <main class="page" id="page-fleet" hidden>
+      <section class="card">
+        <div class="card-h"><h2>Your fleet</h2><span class="sub"><span id="fleetCount">10</span> of 20 robots · changing the fleet starts a new day</span></div>
+        <div class="tblwrap" style="max-height:none"><table class="tbl" id="manageTbl"></table></div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Robot library</h2><span class="sub">MiR250, OTTO and TurtleBot3 from public datasheets · LF-300 measured by the Antalya MTAL team · names link to the source</span></div>
+        <div class="tblwrap" style="max-height:none"><table class="tbl" id="libTbl"></table></div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Add a custom model</h2><span class="sub">Enter the datasheet values of any robot</span></div>
+        <div class="card-b">
+          <form class="formgrid" id="customForm" novalidate>
+            <label>Model name<input id="cName" placeholder="My AMR" maxlength="30"></label>
+            <label>Battery (Wh)<input id="cWh" type="number" min="0.1" step="0.1" placeholder="900"></label>
+            <label>Runtime on full battery (h)<input id="cRun" type="number" min="0.05" step="0.05" placeholder="8"></label>
+            <label>Charge time (min)<input id="cCharge" type="number" min="1" step="1" placeholder="90"></label>
+            <label>Charge time covers<select id="cWin"><option value="0-100">0–100%</option><option value="10-90">10–90%</option></select></label>
+            <label>Charge cycles<input id="cCyc" type="number" min="1" step="1" placeholder="1500"></label>
+            <button class="btn primary" type="submit" style="height:36px">Add model</button>
+          </form>
+          <div class="msg" id="libMsg" role="status"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ================= MODEL ================= -->
+    <main class="page" id="page-saved" hidden>
+      <section class="card">
+        <div class="card-h"><h2>Saved days</h2><span class="sub">Days you saved from the end-of-day window · select two to compare</span>
+          <div class="right sv-actions"><button class="btn sm" id="svCompare" disabled>Compare selected</button></div></div>
+        <div class="tblwrap" style="max-height:none"><table class="tbl" id="svTbl"></table></div>
+      </section>
+      <section class="card" id="svDetail" hidden>
+        <div class="card-h"><h2 id="svDetailTitle">Day</h2><span class="sub" id="svDetailSub"></span></div>
+        <div id="svDetailBody"></div>
+      </section>
+    </main>
+
+    <main class="page" id="page-stations" hidden>
+      <section class="card">
+        <div class="card-h"><h2>Charging station placement</h2><span class="sub">Hub C1–C3 in the robot room · proposed C4 at the north courtyard junction</span></div>
+        <div class="kpi3">
+          <div><b>884 → 464 px</b><small>Longest trip to a charger, without → with C4 (−48%)</small></div>
+          <div><b>520 → 269 px</b><small>Average trip from a task station to its nearest charger</small></div>
+          <div><b>247 → 50 min</b><small>Queue waiting per day, smart rule, 4 MiR250 + 4 LF-300, without → with C4 (5-day average)</small></div>
+        </div>
+        <p class="pnote">We computed the shortest paths on the whole line network (2,559 px, 19 junctions) and picked the junction that makes the longest trip to the nearest charger shortest, with C1–C3 fixed. C4 is for short top-ups, with no waiting area, so it does not block the junction. Turn it on and off with the C4 dock switch in the top bar.</p>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Points on the map</h2><span class="sub">Kroki units (px) until Öykü's final drawing gives the scale in metres</span></div>
+        <div class="tblwrap" style="max-height:none"><table class="tbl" id="stTbl"></table></div>
+      </section>
+    </main>
+
+    <main class="page" id="page-plan" hidden>
+      <section class="card">
+        <div class="card-h"><h2>What is new</h2><span class="sub">Since the last meeting · details in SRS draft 0.2</span></div>
+        <div class="plan-new">
+          <div><b>New robot class: LF-300</b>Measured data from the Antalya MTAL line-follower robots: 3S 300 mAh LiPo, 12.6 V full, recharge at 11.4 V, 6–8 runs of 10–12 s per charge, 0.4 A charging.</div>
+          <div><b>Real map and stations</b>The Maltepe lower-floor kroki with no-go zones Z1–Z5, task stations S1–S8, charging hub C1–C3 and the proposed C4.</div>
+          <div><b>Four charging policies</b>Simple, Smart, Cooperative (dock booking between robots) and the AI engine preview, all on the same day.</div>
+          <div><b>Fleet control system</b>E-stop, robot modes, one robot per junction or single-lane segment, and a safety check on every command (SRS 3.10).</div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Road to 1 May 2027</h2></div>
+        <div class="phases" style="padding-top:16px">
+          <div class="phase now"><b>Documents</b><small>Dec 2026 – Jan 2027 · now</small><ul><li>SRS 0.2 → 1.0 (20 Dec)</li><li>Protocol spec: MQTT topics, docking, locks</li><li>Database + SDD</li></ul></div>
+          <div class="phase"><b>Core build</b><small>Feb 2027</small><ul><li>Robot clients (MiR250, LF-300)</li><li>Server, MQTT broker, database</li><li>Control system: modes, segment locks</li></ul></div>
+          <div class="phase"><b>5-PC system</b><small>Mar 2027</small><ul><li>4 robot PCs + charging-hub PC on Wi-Fi</li><li>This dashboard on live data</li><li>Train the AI engine in the simulator</li></ul></div>
+          <div class="phase"><b>Tests and demo</b><small>Apr – 1 May 2027</small><ul><li>AI vs the three rules, same scenarios</li><li>Latency tests: e-stop under load</li><li>Report and final demo</li></ul></div>
+        </div>
+      </section>
+    </main>
+
+    <main class="page" id="page-model" hidden>
+      <div class="rules">
+        <section class="card rule" style="--c:var(--rule-simple)">
+          <h3><span class="dot" style="background:var(--rule-simple)"></span>Simple rule</h3>
+          <p class="lead">The common default: run until low, then queue in arrival order.</p>
+          <div class="params"><span>Go to charge <b>20%</b></span><span>Charge to <b>100%</b></span><span>Queue <b>first come, first served</b></span></div>
+          <ol>
+            <li>A robot keeps working until its battery reaches 20%.</li>
+            <li>It drives to the charging hub.</li>
+            <li>If every station is busy, it waits in the queue in order of arrival.</li>
+            <li>It charges to 100%, then goes back to work.</li>
+          </ol>
+          <p class="why">The problem: robots start the day full and drain at similar rates, so they reach 20% at almost the same time. The stations jam and, in the afternoon, most of the fleet stands in the queue.</p>
+        </section>
+        <section class="card rule" style="--c:var(--accent)">
+          <h3><span class="dot" style="background:var(--accent)"></span>Smart rule</h3>
+          <p class="lead">Spreads charging across the day so the fleet stays available.</p>
+          <div class="params"><span>Go to charge <b>30%</b></span><span>Charge to <b>80%</b></span><span>Queue <b>lowest battery first</b></span><span>Early charge <b>&lt;60%</b></span></div>
+          <ol>
+            <li>A robot goes to charge at 30%, leaving a safety margin.</li>
+            <li>The queue serves the lowest battery first, not the first to arrive.</li>
+            <li>It charges only to 80%: the fast part of the charging curve, without the extra wear above 90%.</li>
+            <li>Early charging: if a station is free and at least 70% of the fleet would still be working, a robot under 60% charges early.</li>
+          </ol>
+          <p class="why">The effect: charging is spread across the day instead of piling up, so the fleet stays available and robots rarely wait. The cost: more, shorter charging trips and more control messages.</p>
+        </section>
+        <section class="card rule" style="--c:var(--coop)">
+          <h3><span class="dot" style="background:var(--coop)"></span>Cooperative rule</h3>
+          <p class="lead">Robots tell each other when they will charge, so nobody arrives at a full hub.</p>
+          <div class="params"><span>Plans below <b>50%</b></span><span>Arrives near <b>30%</b></span><span>Never later than <b>20%</b></span><span>Charge to <b>80%</b></span></div>
+          <ol>
+            <li>Below 50%, a robot works out when it will reach 30% and how long it will need to charge.</li>
+            <li>It books the latest free slot at a station that lets it arrive near 30%, and broadcasts the booking: “J3: station 1, 14:20–14:48, leaving 14:12”.</li>
+            <li>The other robots see the booking and plan around it. If no slot fits before 20%, a robot with plenty of battery left gives up its slot.</li>
+            <li>It keeps working until its departure time, drives to its station and charges to 80%.</li>
+          </ol>
+          <p class="why">The effect: the hub is used like an appointment calendar. Fewer, better-timed charging trips than the smart rule, with almost no queue. The cost: robot-to-robot messages, and the plan depends on accurate travel and drain estimates. With LF-300 robots (20-minute batteries) a plan can go wrong and a robot can run flat.</p>
+        </section>
+        <section class="card rule" style="--c:var(--ai)">
+          <h3><span class="dot" style="background:var(--ai)"></span>AI engine (preview)</h3>
+          <p class="lead">Decides in minutes of work left, not battery %, so a MiR250 and an LF-300 are compared fairly.</p>
+          <div class="params"><span>Unit <b>minutes left</b></span><span>Charge to <b>80% (65% if urgent queue)</b></span><span>Queue <b>fewest minutes first</b></span><span>Top-up <b>&lt;50%</b></span></div>
+          <ol>
+            <li>Sends a robot when its minutes left only just cover the trip to the nearest dock plus a margin.</li>
+            <li>Picks the dock: C4 when it is free and closer, or when the hub is full.</li>
+            <li>Fills free docks with the robot that will run out soonest, while 60% of the fleet keeps working.</li>
+            <li>Charge target adapts: 80%, or 65% when a robot in the queue is about to run out.</li>
+          </ol>
+          <p class="why">A predictive stand-in for the model we train in spring (SRS 3.9, FR-42 to FR-47). Every decision passes the control system's checks, and the smart rule takes over if the engine fails.</p>
+        </section>
+      </div>
+      <div class="notes">
+        <div class="card"><b>Battery drain</b><p>Each robot drains at the rate of its datasheet runtime, with a fixed workload factor between −25% and +25% so robots are not identical.</p></div>
+        <div class="card"><b>Charging</b><p>Charge speed comes from the datasheet charge time. Above 80% charging slows to half speed, like real lithium batteries.</p></div>
+        <div class="card"><b>Travel and waiting</b><p>Robots drive the lower-floor line network between task stations S1–S8 at 240 px per minute (about 0.4 m/s if 1 px ≈ 0.1 m) and use energy on the way. Waiting uses 5% of working power. A robot that reaches 0% "runs flat" and is carried to the hub.</p></div>
+        <div class="card"><b>Battery health</b><p>One full cycle costs 20% health divided by the cycle life. Running below 20% wears 50% more; charging above 90% adds 30%. Compared per 1,000 working hours so a rule that keeps robots working longer is not penalised.</p></div>
+        <div class="card"><b>Messages</b><p>Telemetry is sent at 1 Hz per robot (SRS FR-05). Control messages are the go-charge, start-charging and back-to-work commands. Robot-to-robot messages are the cooperative rule's booking broadcasts.</p></div>
+        <div class="card"><b>LF-300 voltage</b><p>Battery % maps to pack voltage: 100% = 12.6 V, plateau 11.5–12.0 V, 0% = 11.4 V (the Antalya team's recharge point, 3.80 V per cell). The 20 min campus runtime and 30 min charge are estimates until measured.</p></div>
+        <div class="card"><b>Electricity</b><p>Energy used = battery percentage spent × battery capacity (Wh) from the datasheet. Grid energy = energy charged ÷ 90% charger efficiency (assumption). Average power and Wh per working hour are shown live, before the day ends.</p></div>
+        <div class="card"><b>Assumptions</b><p>Speeds, the ±25% spread, the slow-down above 80%, the wear factors and the LF-300 campus runtime are our modelling choices. They will be fitted to NASA PCoE and CALCE data and to a measured LF-300 run.</p></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="modal" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+  <div class="card">
+    <div class="card-h"><div><h3 id="dlgTitle">Day complete · 07:00 – 23:00</h3><span class="sub">Same robots, same tasks, same starting batteries. Only the charging policy differs. Best value in green.</span></div></div>
+    <div class="res-cards" id="dlgCards"></div>
+    <div class="res-head" id="dlgHead"></div>
+    <div class="res-more">All measures</div>
+    <table class="tbl" id="dlgTable"></table>
+    <div class="foot">
+      <div class="savebar"><input id="dlgSaveName" maxlength="40" placeholder="Name this day (optional)" aria-label="Name for the saved day"><button class="btn" id="dlgSave">Save this day</button></div>
+      <button class="btn" id="dlgClose">Close</button>
+      <button class="btn" id="dlgExport"><svg class="i"><use href="#i-dl"/></svg>Export to Excel</button>
+      <button class="btn" id="dlgAnalytics"><svg class="i"><use href="#i-chart"/></svg>Open analytics</button>
+      <button class="btn primary" id="dlgNew">New day</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="ptip" id="ptip" role="tooltip"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+/* ======================= ROBOT LIBRARY ======================= */
+const PROFILES = {
+  lf300: { prefix: 'L', model: 'LF-300 line follower', maker: 'Antalya MTAL robot team (measured)', type: 'Line-follower vacuum robot (small transport)', measured: true,
+    battery: 'Tattu 3S LiPo 300 mAh, 11.1 V (3.42 Wh)', batteryWh: 3.42, runtime: '6–8 runs × 10–12 s at race power', charge: '0.4 A CC/CV on iMAX B6, to 4.20 V/cell', cycles: 'Not published', speed: '5.5 m/s race average',
+    source: 'https://robot.meb.gov.tr',
+    sim: { runtimeH: 1 / 3, chargeMin: 30, window: [0, 100], cycles: 300 },
+    simNote: 'Campus duty (slow, vacuum off): 20 min runtime and 30 min charge are our estimates until a real run is logged. 100% = 12.6 V, 0% = 11.4 V (3.80 V per cell). 300 cycles assumed' },
+  mir250: { prefix: 'M', model: 'MiR250', maker: 'Mobile Industrial Robots', type: 'Indoor AMR (logistics)',
+    battery: '1.6 kWh, 34.2 Ah at 48 V', batteryWh: 1600, runtime: 'About 10 h', charge: '1 h dock, 2 h cable (10% to 90%)', cycles: 'At least 1,000', speed: '2.0 m/s',
+    source: 'https://download.astor.com.pl/dokumentacja/Mobile%20Industrial%20Robots/Roboty%20MIR/MiR250/Karty%20katalogowe/MiR-250-Product-Specifications.pdf',
+    sim: { runtimeH: 10, chargeMin: 60, window: [10, 90], cycles: 1000 }, simNote: 'Dock charging' },
+  otto100: { prefix: 'O', model: 'OTTO 100', maker: 'OTTO Motors (Rockwell Automation)', type: 'Indoor AMR (delivery)',
+    battery: '35 Ah at 26.4 V', batteryWh: 924, runtime: '6 h (90% to 10%)', charge: '18 min (10% to 90%)', cycles: '10,000', speed: '2.0 m/s',
+    source: 'https://s3.amazonaws.com/assets.ottomotors.com/pdf/OTTO-100-Data-Sheet.pdf',
+    sim: { runtimeH: 7.5, chargeMin: 18, window: [10, 90], cycles: 10000 }, simNote: '6 h uses 80% of the battery, so 7.5 h for 100%' },
+  turtlebot3: { prefix: 'T', model: 'TurtleBot3 Burger', maker: 'ROBOTIS', type: 'Small research robot',
+    battery: 'LiPo 11.1 V, 1800 mAh', batteryWh: 20, runtime: '2.5 h', charge: '2.5 h', cycles: 'Not published', speed: '0.22 m/s',
+    source: 'https://liusanchuan.github.io/changelog',
+    sim: { runtimeH: 2.5, chargeMin: 150, window: [0, 100], cycles: 500 }, simNote: '500 cycles assumed' },
+};
+const DEFAULT_FLEET = [['M1','mir250'],['M2','mir250'],['M3','mir250'],['M4','mir250'],['L1','lf300'],['L2','lf300'],['L3','lf300'],['L4','lf300']];
+const MAX_ROBOTS = 16;
+/* LF-300 pack voltage from battery % (measured shape: fast drop above 12 V, long 11–12 V plateau, fast fall to 11.4 V) */
+function lfVolts(soc) {
+  const pts = [[0, 11.4], [15, 11.55], [85, 12.0], [100, 12.6]];
+  for (let i = 1; i < pts.length; i++) if (soc <= pts[i][0]) { const [a, va] = pts[i - 1], [b, vb] = pts[i]; return va + (vb - va) * (soc - a) / (b - a); }
+  return 12.6;
+}
+const fmtRun = h => h < 1 ? `${Math.round(h * 60)} min` : `${h} h`;
+
+const POLICIES = {
+  baseline: { name: 'Simple rule', short: 'Simple', goAt: 20, chargeTo: 100, order: 'fifo', oppBelow: null },
+  smart:    { name: 'Smart rule',  short: 'Smart',  goAt: 30, chargeTo: 80,  order: 'lowest', oppBelow: 60, minWorkRatio: 0.7 },
+  /* Cooperative: robots book a dock slot in advance and broadcast it to the fleet through the broker (robot-to-robot). */
+  coop:     { name: 'Cooperative rule', short: 'Coop', goAt: 30, critical: 20, planAt: 50, chargeTo: 80, order: 'reserve', oppBelow: null },
+  /* AI engine (preview): predictive stand-in for the model trained in spring. Works in minutes of work left, not battery %. */
+  ai:       { name: 'AI engine (preview)', short: 'AI', goAt: 25, chargeTo: 80, order: 'minutes', predictive: true, minWorkRatio: 0.6, oppBelow: null },
+};
+const RULES = ['baseline', 'smart', 'coop', 'ai'];
+const CHARGE_EFF = 0.9; /* grid-to-battery charging efficiency (assumption) */
+const DAY_MIN = 16 * 60, START_H = 7, SPEED_UNITS = 240, WORKLOAD_SPREAD = 0.25, TAPER_ABOVE = 80, TAPER = 0.5, FLOOR = 8, MAX_HUB = 3;
+
+/* ======================= LOWER FLOOR (Maltepe kroki, px) ======================= */
+/* S = charging hub in the robot room. Task stations S1–S8 sit on named junctions. */
+const NODES = {
+  ENT:[810,255], NE1:[795,385], NE2:[795,440], LAB:[640,440], CLS:[500,440], CJ:[505,425], SW:[298,440], HUBJ:[215,485],
+  LIB:[110,485], L247:[192,365], S:[255,584], OFF:[298,280], NW:[298,100], SA:[460,100], WC:[627,100], C4:[627,200], CE:[700,240], CM:[540,250], CS:[470,330]
+};
+const EDGES = [['ENT','NE1'],['NE1','NE2'],['NE2','LAB'],['LAB','CLS'],['CLS','SW'],['SW','HUBJ'],['HUBJ','LIB'],['HUBJ','L247'],['HUBJ','S'],
+  ['SW','OFF'],['OFF','NW'],['NW','SA'],['SA','WC'],['WC','C4'],['C4','CE'],['CE','ENT'],['CE','CM'],['C4','CM'],['CM','CS'],['CS','CJ'],['CJ','CLS']];
+const STATIONS = [
+  { id: 'S1', node: 'ENT', name: 'Entrance hall' }, { id: 'S2', node: 'LAB', name: 'Labs (glass wall)' },
+  { id: 'S3', node: 'SA', name: 'Classrooms · student affairs' }, { id: 'S4', node: 'OFF', name: 'Offices · classrooms' },
+  { id: 'S5', node: 'L247', name: '24/7 Library' }, { id: 'S6', node: 'LIB', name: 'Library, south wing' },
+  { id: 'S7', node: 'CLS', name: 'Classrooms (east)' }, { id: 'S8', node: 'WC', name: 'Labs · restrooms' },
+];
+const ADJ = {}; for (const k in NODES) ADJ[k] = [];
+for (const [a, b] of EDGES) { const d = Math.hypot(NODES[a][0] - NODES[b][0], NODES[a][1] - NODES[b][1]); ADJ[a].push([b, d]); ADJ[b].push([a, d]); }
+const DIST = {}, PREV = {};
+for (const s in NODES) {
+  const D = { [s]: 0 }, P = { [s]: null }, done = new Set();
+  for (;;) {
+    let u = null; for (const k in D) if (!done.has(k) && (u === null || D[k] < D[u])) u = k;
+    if (u === null) break; done.add(u);
+    for (const [v, w] of ADJ[u]) if (D[u] + w < (D[v] ?? Infinity)) { D[v] = D[u] + w; P[v] = u; }
+  }
+  DIST[s] = D; PREV[s] = P;
+}
+/* Shortest path on the line network (kept the old name so the rest of the code is unchanged). */
+function bfs(from, to) { const path = []; let n = to; while (n && n !== from) { path.unshift(n); n = PREV[from][n]; } return path; }
+function hubPadPos(i) { return [212 + i * 44, 574]; }
+const C4_POS = [627, 200];
+
+/* ======================= SIMULATION ENGINE ======================= */
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+const clk = t => String(START_H + Math.floor(Math.min(t, DAY_MIN) / 60)).padStart(2, '0') + ':' + String(Math.floor(Math.min(t, DAY_MIN) % 60)).padStart(2, '0');
+class World {
+  constructor(policyKey, seed, chargers, c4, fleet) {
+    this.key = policyKey; this.pol = POLICIES[policyKey]; this.rand = rng(seed); this.hub = chargers;
+    this.padNodes = [...new Array(chargers).fill('S'), ...(c4 ? ['C4'] : [])];
+    this.chargers = this.padNodes.length;
+    this.t = 0; this.queue = []; this.pads = new Array(this.chargers).fill(null); this.claim = new Array(this.chargers).fill(null);
+    this.log = []; this.workHist = [];
+    this.qHist = []; this.busyHist = []; this.padMin = 0; this.workMin = 0; this.waitMin = 0; this.minWorking = fleet.length;
+    this.msgTel = 0; this.msgCtl = 0; this.msgV2V = 0; this.swaps = 0; this.flat = 0; this.aiDec = 0;
+    this.res = Array.from({ length: this.chargers }, () => []);       /* dock reservations (cooperative rule) */
+    this.eUsed = 0; this.eGrid = 0; this.useHist = []; this.gridHist = []; this.gridCum = []; /* energy, Wh */
+    const startNodes = Object.keys(NODES).filter(n => n !== 'S');
+    this.robots = fleet.map(([id, key]) => {
+      const p = PROFILES[key], s = p.sim;
+      const load = 1 + (this.rand() * 2 - 1) * WORKLOAD_SPREAD;
+      const node = startNodes[Math.floor(this.rand() * startNodes.length)];
+      return { id, key, model: p.model, lf: key === 'lf300', runtimeMin: s.runtimeH * 60, wh: p.batteryWh || 0, drain: 100 / (s.runtimeH * 60) * load, rate: (s.window[1] - s.window[0]) / s.chargeMin,
+               cycles: s.cycles, soc: 85 + this.rand() * 15, soh: 100, state: 'working', node, path: [], dest: 'S',
+               dwell: Math.floor(this.rand() * 4), pos: NODES[node].slice(), prev: NODES[node].slice(), trace: null, pad: -1,
+               workMin: 0, waitMin: 0, charges: 0, flats: 0, telSoc: null, telState: null, socHist: [], resv: null, eUsed: 0, eChg: 0 };
+    });
+  }
+  padName(i) { return this.padNodes[i] === 'C4' ? 'C4' : 'C' + (i + 1); }
+  note(text) { this.log.unshift({ t: this.t, text }); if (this.log.length > 120) this.log.pop(); }
+  wear(r, d, charging) {
+    const per = 20 / r.cycles / 100;
+    if (charging) { if (r.soc > 90) r.soh -= d * per * 0.3; return; }
+    r.soh -= d * per * (r.soc < 20 ? 1.5 : 1);
+  }
+  moveAlong(r, dist) {
+    r.trace = [r.pos.slice()];
+    while (dist > 0 && r.path.length) {
+      const t = NODES[r.path[0]], dx = t[0] - r.pos[0], dy = t[1] - r.pos[1], d = Math.hypot(dx, dy);
+      if (d <= dist) { r.pos = t.slice(); r.node = r.path.shift(); dist -= d; r.trace.push(r.pos.slice()); }
+      else { r.pos[0] += dx / d * dist; r.pos[1] += dy / d * dist; dist = 0; r.trace.push(r.pos.slice()); }
+    }
+  }
+  healthLossPerKh() { const h = this.workMin / 60; return h ? 1000 * this.robots.reduce((s, r) => s + (100 - r.soh), 0) / h : 0; }
+  utilization() { return this.t ? 100 * this.padMin / (this.chargers * this.t) : 0; }
+  charges() { return this.robots.reduce((s, r) => s + r.charges, 0); }
+  availability() { return this.t && this.robots.length ? 100 * this.workMin / (this.robots.length * this.t) : 100; }
+  usedKWh() { return this.eUsed / 1000; }
+  gridKWh() { return this.eGrid / 1000; }
+  avgGridW() { return this.t ? this.eGrid / (this.t / 60) : 0; }
+  whPerWorkH() { return this.workMin ? this.eUsed / (this.workMin / 60) : 0; }
+
+  distTo(r, node) { const f = r.path.length ? r.path[0] : r.node; return Math.hypot(NODES[f][0] - r.pos[0], NODES[f][1] - r.pos[1]) + DIST[f][node]; }
+  travelMin(r, dest = 'S') { return Math.ceil(this.distTo(r, dest) / SPEED_UNITS) + 1; }
+  minutesLeft(r) { return Math.max(0, (r.soc - FLOOR) / r.drain); }
+  c4Index() { return this.padNodes.indexOf('C4'); }
+  c4Free() { const i = this.c4Index(); return i >= 0 && !this.pads[i] && !this.claim[i]; }
+  hubFree() {
+    const free = this.padNodes.filter((n, i) => n === 'S' && !this.pads[i]).length;
+    const coming = this.robots.filter(x => (x.state === 'toCharger' || x.state === 'waiting') && x.dest === 'S').length;
+    return free - coming;
+  }
+  goCharge(r, text, dest = 'S') {
+    const from = r.path.length ? r.path[0] : r.node;
+    r.path = (r.path.length ? [r.path[0]] : []).concat(bfs(from, dest)); if (!r.path.length && r.node !== dest) r.path = [dest];
+    r.dest = dest; r.state = 'toCharger'; this.msgCtl++; this.note(text);
+  }
+  /* Simple, Smart and AI: use the C4 dock when it is free and closer than the hub (AI also when the hub is full). */
+  pickDock(r) {
+    if (!this.c4Free()) return 'S';
+    const closer = this.distTo(r, 'C4') < this.distTo(r, 'S');
+    if (closer || (this.pol.predictive && this.hubFree() <= 0)) { this.claim[this.c4Index()] = r; return 'C4'; }
+    return 'S';
+  }
+  send(r, why) { const d = this.pickDock(r); this.goCharge(r, `${r.id} → ${d === 'C4' ? 'C4' : 'hub'} (${Math.round(r.soc)}%${why ? ', ' + why : ''})`, d); }
+  /* Cooperative rule: book the latest free slot that lets the robot arrive near 30%, never later than 20%.
+     If no slot fits, a robot with plenty of battery left gives up its slot (negotiation). Every booking is broadcast. */
+  book(r) {
+    const P = this.pol, now = this.t;
+    const dur = s => Math.ceil(Math.max(1, P.chargeTo - (r.soc - r.drain * (s - now))) / r.rate) + 1;
+    const find = skip => {
+      let best = null;
+      this.res.forEach((list, i) => {
+        const travel = this.travelMin(r, this.padNodes[i]);
+        const Ts = now + Math.max(travel, (r.soc - P.goAt) / r.drain), Ls = now + Math.max(travel, (r.soc - P.critical) / r.drain);
+        const L = list.filter(x => x !== skip), cands = new Set([now + travel, Math.round(Ts)]);
+        for (const x of L) { cands.add(x.end); cands.add(x.start - dur(x.start)); }
+        for (const s0 of cands) {
+          const s = Math.max(now + travel, Math.round(s0)), e = s + dur(s);
+          if (L.some(x => s < x.end && e > x.start)) continue;
+          const key = s <= Ts ? Ts - s : s <= Ls ? 1000 + s - Ts : 1e6 + s;
+          if (!best || key < best.key) best = { pad: i, start: s, end: e, key, travel };
+        }
+      });
+      return best;
+    };
+    let best = find(null);
+    if (best.key >= 1e6) {
+      const Ls = now + (r.soc - P.critical) / r.drain;
+      let victim = null;
+      for (const list of this.res) for (const x of list) {
+        if (x.r.state !== 'working' || x.start > Ls) continue;
+        const slack = (x.r.soc - P.critical) / x.r.drain - (x.start - now);
+        if (slack > 60 && (!victim || slack > victim.slack)) victim = { x, slack };
+      }
+      if (victim) {
+        const alt = find(victim.x);
+        if (alt && alt.key < 1e6) {
+          const v = victim.x; this.res[v.pad] = this.res[v.pad].filter(x => x !== v); v.r.resv = null;
+          best = alt; this.swaps++; this.msgV2V++;
+          this.note(`${v.r.id} gives up its slot at ${this.padName(v.pad)} for ${r.id} (${Math.round(r.soc)}%)`);
+        }
+      }
+    }
+    const entry = { r, pad: best.pad, start: best.start, end: best.end, depart: best.start - best.travel };
+    r.resv = entry; this.res[best.pad].push(entry); this.msgV2V++;
+    this.note(`${r.id} booked ${this.padName(best.pad)} for ${clk(best.start)}–${clk(best.end)}, leaves at ${clk(entry.depart)}`);
+  }
+  releaseResv(r) { if (r.resv) { this.res[r.resv.pad] = this.res[r.resv.pad].filter(x => x !== r.resv); r.resv = null; } }
+  releaseClaim(r) { this.claim.forEach((c, i) => { if (c === r) this.claim[i] = null; }); }
+  chargeTarget(r) {
+    const P = this.pol;
+    if (!P.predictive) return P.chargeTo;
+    const waiting = this.queue.filter(q => q.node === r.node);
+    if (!waiting.length) return 80;
+    return waiting.some(q => this.minutesLeft(q) < 8) ? 65 : 80;
+  }
+
+  step() {
+    if (this.t >= DAY_MIN) return;
+    const P = this.pol, R = this.robots, N = R.length;
+    for (const r of R) { r.prev = r.pos.slice(); r.trace = null; }
+    let working = R.filter(r => r.state === 'working').length;
+    if (P.predictive) {
+      for (const r of R) {
+        if (r.state !== 'working') continue;
+        const ml = this.minutesLeft(r), tr = Math.min(this.distTo(r, 'S'), this.c4Index() >= 0 ? this.distTo(r, 'C4') : Infinity) / SPEED_UNITS;
+        if (ml <= tr * 1.3 + Math.max(2, 0.08 * r.runtimeMin)) { this.send(r, `${Math.round(ml)} min left`); working--; this.aiDec++; }
+      }
+      let free = Math.max(0, this.hubFree()) + (this.c4Free() ? 1 : 0);
+      if (free) {
+        const cands = R.filter(r => r.state === 'working' && r.soc < 50 && this.minutesLeft(r) < 120).sort((a, b) => this.minutesLeft(a) - this.minutesLeft(b));
+        for (const r of cands) {
+          if (!free || (working - 1) / N < P.minWorkRatio) break;
+          this.send(r, 'free dock, top-up'); working--; free--; this.aiDec++;
+        }
+      }
+    } else {
+      for (const r of R) {
+        if (r.state !== 'working') continue;
+        if (P.order === 'reserve') {
+          if (!r.resv && r.soc < P.planAt) this.book(r);
+          if (r.resv && (this.t >= r.resv.depart || r.soc <= P.critical)) {
+            this.goCharge(r, `${r.id} leaving for ${this.padName(r.resv.pad)} as planned (${Math.round(r.soc)}%)`, this.padNodes[r.resv.pad]); working--;
+          }
+          continue;
+        }
+        const need = r.soc <= P.goAt;
+        let opp = false;
+        if (P.oppBelow !== null && r.soc < P.oppBelow) {
+          const busy = R.filter(x => x.state === 'charging' || x.state === 'toCharger').length + this.queue.length;
+          opp = busy < this.chargers && (working - 1) / N >= P.minWorkRatio;
+        }
+        if (need || opp) { this.send(r, need ? '' : 'early charge'); working--; }
+      }
+    }
+    let usedMin = 0, chgMin = 0;
+    for (const r of R) {
+      const before = r.soc;
+      if (r.state === 'working') {
+        if (!r.path.length) {
+          if (r.dwell > 0) r.dwell--;
+          else { const opts = STATIONS.filter(s => s.node !== r.node), st = opts[Math.floor(this.rand() * opts.length)]; r.path = bfs(r.node, st.node); r.dwell = 1 + Math.floor(this.rand() * 4); }
+        }
+        this.moveAlong(r, SPEED_UNITS); r.soc -= r.drain; this.wear(r, r.drain, false); this.workMin++; r.workMin++;
+      } else if (r.state === 'toCharger') {
+        this.moveAlong(r, SPEED_UNITS); r.soc -= r.drain; this.wear(r, r.drain, false);
+        if (!r.path.length) { r.state = 'waiting'; this.queue.push(r); this.note(`${r.id} ${r.resv ? `arrived for ${this.padName(r.resv.pad)}` : r.dest === 'C4' ? 'arrived at C4' : 'joined the charging queue'}`); }
+      } else if (r.state === 'waiting') {
+        r.soc -= r.drain * 0.05; this.waitMin++; r.waitMin++;
+      } else if (r.state === 'charging') {
+        const rate = r.rate * (r.soc >= TAPER_ABOVE ? TAPER : 1), target = this.chargeTarget(r);
+        r.soc = Math.min(100, r.soc + rate); this.wear(r, rate, true);
+        if (r.resv) r.resv.end = Math.max(r.resv.end, this.t + Math.ceil(Math.max(0, P.chargeTo - r.soc) / r.rate));
+        if (r.soc >= target) {
+          const node = this.padNodes[r.pad];
+          this.pads[r.pad] = null; r.pad = -1; r.state = 'working'; r.node = node; r.pos = NODES[node].slice(); r.path = []; r.dwell = 0;
+          this.releaseResv(r); this.msgCtl++; this.note(`${r.id} reached ${Math.round(r.soc)}%, back to work`);
+        }
+      }
+      /* A robot that empties its battery stops: an operator carries it to the hub queue. */
+      if (r.soc <= 0 && (r.state === 'working' || r.state === 'toCharger')) {
+        r.soc = 0; this.releaseClaim(r); this.releaseResv(r);
+        r.state = 'waiting'; r.node = 'S'; r.dest = 'S'; r.pos = NODES.S.slice(); r.path = []; this.queue.push(r);
+        r.flats++; this.flat++; this.msgCtl++; this.note(`⚠ ${r.id} ran flat; an operator carried it to the hub`);
+      }
+      r.soc = Math.max(0, r.soc);
+      const d = (r.soc - before) * r.wh / 100;
+      if (d < 0) { usedMin -= d; r.eUsed -= d; } else { chgMin += d; r.eChg += d; }
+      this.msgTel += 60;   /* telemetry at 1 Hz per robot (SRS FR-05) */
+    }
+    for (let i = 0; i < this.pads.length; i++) {
+      if (this.pads[i]) continue;
+      const here = this.queue.filter(q => q.node === this.padNodes[i]);
+      if (!here.length) continue;
+      let r;
+      if (P.order === 'reserve') {
+        for (const q of here) if (q.resv && q.resv.pad === i && (!r || q.resv.start < r.resv.start)) r = q;
+        if (!r) { /* nobody booked here is waiting: a robot booked elsewhere at the same place may use it if no booking here starts soon */
+          const soon = this.res[i].some(x => x.start < this.t + 20);
+          if (!soon) for (const q of here) if (!r || (q.resv ? q.resv.start : 0) < (r.resv ? r.resv.start : 0)) r = q;
+          if (r && r.resv) { this.res[r.resv.pad] = this.res[r.resv.pad].filter(x => x !== r.resv); r.resv.pad = i; this.res[i].push(r.resv); }
+        }
+      } else if (this.padNodes[i] === 'C4') {
+        r = here.find(q => this.claim[i] === q) || here[0];
+      } else {
+        if (P.order === 'lowest') here.sort((a, b) => a.soc - b.soc);
+        if (P.order === 'minutes') here.sort((a, b) => this.minutesLeft(a) - this.minutesLeft(b));
+        r = here[0];
+      }
+      if (!r) continue;
+      this.queue = this.queue.filter(q => q !== r); this.claim[i] = null;
+      r.state = 'charging'; r.pad = i; r.charges++; this.pads[i] = r; this.msgCtl++;
+      this.note(`${r.id} started charging at ${this.padName(i)}`);
+    }
+    working = R.filter(r => r.state === 'working').length;
+    const busy = this.pads.filter(Boolean).length; this.padMin += busy; this.busyHist.push(busy); this.qHist.push(this.queue.length);
+    this.eUsed += usedMin; this.eGrid += chgMin / CHARGE_EFF;
+    this.useHist.push(usedMin * 60); this.gridHist.push(chgMin / CHARGE_EFF * 60); this.gridCum.push(this.eGrid / 1000);
+    for (const r of R) r.socHist.push(r.soc);
+    this.workHist.push(working); this.minWorking = Math.min(this.minWorking, working); this.t++;
+  }
+}
+
+
+/* ======================= STATE & STORAGE ======================= */
+const STORE = 'abuFleetTwin11';
+const state = { seed: 7, chargers: 3, c4: true, view: 'smart', speed: 15, running: false, simT: 0, selected: null, fleet: DEFAULT_FLEET.slice(),
+                customCount: 0, page: 'live', dock: 'fleet', sort: { key: 'id', dir: 1 }, theme: 'dark' };
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+  if (saved) {
+    for (const [k, p] of Object.entries(saved.custom || {})) PROFILES[k] = p;
+    state.customCount = saved.customCount || 0;
+    if (Array.isArray(saved.fleet)) { const ok = saved.fleet.filter(([, k]) => PROFILES[k] && PROFILES[k].sim); if (ok.length) state.fleet = ok; }
+    if (saved.chargers) state.chargers = Math.min(MAX_HUB, saved.chargers);
+    if (typeof saved.c4 === 'boolean') state.c4 = saved.c4;
+    if (saved.theme === 'light' || saved.theme === 'dark') state.theme = saved.theme;
+  }
+} catch (e) { /* storage not available */ }
+function save() {
+  try {
+    const custom = {}; for (const [k, p] of Object.entries(PROFILES)) if (p.custom) custom[k] = p;
+    localStorage.setItem(STORE, JSON.stringify({ fleet: state.fleet, custom, customCount: state.customCount, chargers: state.chargers, c4: state.c4, theme: state.theme }));
+  } catch (e) { /* ignore */ }
+}
+
+const $ = id => document.getElementById(id);
+const STATE_NAME = { working: 'Working', toCharger: 'To charger', waiting: 'In queue', charging: 'Charging' };
+const ST = { working: 'st-working', toCharger: 'st-tocharge', waiting: 'st-queue', charging: 'st-charging' };
+const STATE_VAR = { working: '--working', toCharger: '--tocharge', waiting: '--queue', charging: '--charging' };
+const RULE_VAR = { baseline: '--rule-simple', smart: '--accent', coop: '--coop', ai: '--ai' };
+/* Each rule keeps one line style everywhere, so lines stay readable without colour: Simple dashed, Smart solid, Cooperative dotted. */
+const RULE_DASH = { baseline: [6, 4], smart: [], coop: [1.5, 3.5], ai: [9, 3, 2, 3] };
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+const fmtN = n => Math.round(n).toLocaleString('en-US');
+function fmtClock(t) { const m = Math.min(t, DAY_MIN); return String(START_H + Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m % 60)).padStart(2, '0'); }
+function fmtDur(min) { min = Math.max(0, Math.round(min)); const h = Math.floor(min / 60), m = min % 60; return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`; }
+function socClass(s) { return s > 50 ? 'hi' : s > 20 ? 'mid' : 'lo'; }
+function socVar(s) { return s > 50 ? 'var(--working)' : s > 20 ? 'var(--queue)' : 'var(--danger)'; }
+const others = v => RULES.filter(k => k !== v);
+/* Best of the three rules for a measure: 'high' or 'low' is better. */
+function winners(vals, better) { if (!better) return []; const best = better === 'high' ? Math.max(...vals) : Math.min(...vals); return vals.every(v => v === best) ? [] : vals.map(v => v === best); }
+
+let worlds, trails = {}, lastKey = '';
+
+function reset() {
+  worlds = {}; for (const k of RULES) worlds[k] = new World(k, state.seed, state.chargers, state.c4, state.fleet);
+  state.simT = 0; state.running = false; $('dialog').classList.remove('open'); state.estop = false; applyEstop();
+  if (state.selected && !state.fleet.some(([id]) => id === state.selected)) state.selected = null;
+  $('chCount').textContent = state.chargers; $('c4').checked = state.c4;
+  for (const id of ['navFleetCount', 'dockFleetCount', 'fleetCount']) $(id).textContent = state.fleet.length;
+  trails = {}; lastKey = '';
+  buildMap(); buildManage(); buildLibrary(); render(0); setPlay();
+}
+function setPlay() {
+  const done = worlds.smart.t >= DAY_MIN;
+  $('play').innerHTML = state.running ? '<svg class="i"><use href="#i-pause"/></svg><span>Pause</span>'
+    : done ? '<svg class="i"><use href="#i-restart"/></svg><span>Replay</span>' : '<svg class="i"><use href="#i-play"/></svg><span>' + (state.simT > 0 ? 'Resume' : 'Start') + '</span>';
+  const [cls, txt] = state.running ? ['run', 'Running'] : done ? ['done', 'Day complete'] : state.simT > 0 ? ['pause', 'Paused'] : ['', 'Ready'];
+  $('status').className = 'status ' + cls; $('statusText').textContent = txt;
+  if (state.estop) { $('status').className = 'status estop'; $('statusText').textContent = 'E-stop'; }
+  $('play').disabled = !!state.estop;
+}
+function toast(text, ok = true) {
+  const t = $('toast'); t.className = 'toast show ' + (ok ? 'ok' : 'err'); t.textContent = text;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 3800);
+}
+
+/* ======================= CONTROLS ======================= */
+const PAGES = { live: ['Monitor', 'Live operations'], analytics: ['Monitor', 'Analytics'], saved: ['Monitor', 'Saved days'], fleet: ['Configure', 'Fleet'], model: ['Configure', 'Rules and model'], stations: ['Configure', 'Stations'], plan: ['Project', 'Plan'] };
+function showPage(p) {
+  state.page = p;
+  for (const b of document.querySelectorAll('.nav-btn[data-page]')) { if (b.dataset.page === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  for (const el of document.querySelectorAll('.page')) el.hidden = el.id !== 'page-' + p;
+  $('crumbSec').textContent = PAGES[p][0]; $('pageTitle').firstChild.textContent = PAGES[p][1] + ' ';
+  if (p === 'saved') renderSaved();
+  lastKey = ''; window.scrollTo({ top: 0 });
+}
+for (const b of document.querySelectorAll('.nav-btn[data-page]')) b.onclick = () => showPage(b.dataset.page);
+/* E-stop (FR-31): stops the clock at once; robots stay where they are. Release unlocks Start. Results are not changed. */
+function applyEstop() {
+  const b = $('estop'); b.classList.toggle('on', !!state.estop); b.textContent = state.estop ? 'Release' : 'E-STOP';
+  b.setAttribute('aria-pressed', !!state.estop); $('map').classList.toggle('estopped', !!state.estop);
+}
+$('estop').onclick = () => {
+  state.estop = !state.estop;
+  if (state.estop) { state.running = false; for (const k of RULES) worlds[k].note('E-stop pressed: all robots stopped'); toast('E-stop: every robot stopped. Press Release to continue.', false); }
+  else { for (const k of RULES) worlds[k].note('E-stop released'); toast('E-stop released. Press Start to continue.'); }
+  applyEstop(); setPlay(); lastKey = '';
+};
+$('play').onclick = () => { if (state.estop) { toast('E-stop is active. Press Release first.', false); return; } if (worlds.smart.t >= DAY_MIN) reset(); state.running = !state.running; setPlay(); };
+$('speed').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.speed = +b.dataset.speed; for (const x of $('speed').children) x.setAttribute('aria-pressed', x === b); };
+const POLICY_INFO = {
+  baseline: 'Works until 20%, drives to a dock, waits first come, first served and charges to 100%. Easy to explain, but robots drain together and the docks jam.',
+  smart: 'Goes at 30%, the queue serves the lowest battery first, and it charges only to 80% (the fast part). Tops up early under 60% when a dock is free and 70% of the fleet keeps working.',
+  coop: 'Below 50% a robot books a dock slot so it arrives near 30% (never below 20%) and tells the other robots. A robot with spare battery can give its slot to one that needs it.',
+  ai: 'Preview of the AI engine. Decides by minutes of work left, not %, so small and big robots are compared fairly. Sends a robot just in time to the nearest dock, gives free docks to whoever runs out soonest, charges to 80% (65% if someone is urgent).',
+};
+function showPolicyInfo(el) {
+  const k = el.dataset.info, t = $('ptip'), r = el.getBoundingClientRect();
+  t.innerHTML = `<b><i style="background:var(${RULE_VAR[k]})"></i>${POLICIES[k].name}</b>${POLICY_INFO[k]}`;
+  t.classList.add('show');
+  const w = t.offsetWidth, left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+  t.style.left = left + 'px'; t.style.top = (r.bottom + 10) + 'px';
+}
+function hidePolicyInfo() { $('ptip').classList.remove('show'); }
+for (const i of document.querySelectorAll('.pinfo')) {
+  i.addEventListener('pointerenter', () => showPolicyInfo(i));
+  i.addEventListener('pointerleave', hidePolicyInfo);
+  i.addEventListener('focus', () => showPolicyInfo(i));
+  i.addEventListener('blur', hidePolicyInfo);
+  i.addEventListener('click', e => { e.stopPropagation(); $('ptip').classList.contains('show') ? hidePolicyInfo() : showPolicyInfo(i); });
+}
+window.addEventListener('scroll', hidePolicyInfo, true);
+$('policy').onclick = e => {
+  if (e.target.closest('.pinfo')) return;
+  const b = e.target.closest('button'); if (!b) return; state.view = b.dataset.policy;
+  for (const x of $('policy').children) x.setAttribute('aria-pressed', x === b);
+  trails = {}; lastKey = ''; render(0);
+};
+$('chMinus').onclick = () => { if (state.chargers > 1) { state.chargers--; save(); reset(); toast(`${state.chargers} hub dock${state.chargers > 1 ? 's' : ''}. A new day has started.`); } };
+$('chPlus').onclick = () => { if (state.chargers < MAX_HUB) { state.chargers++; save(); reset(); toast(`${state.chargers} hub docks. A new day has started.`); } else toast(`The robot room holds ${MAX_HUB} docks. Use the C4 dock for more.`, false); };
+$('c4').onchange = e => { state.c4 = e.target.checked; save(); reset(); toast(`C4 dock ${state.c4 ? 'on' : 'off'}. A new day has started.`); };
+/* Restart: same day (same robots, same starting batteries), back to 07:00, all three rules from zero. */
+$('restart').onclick = () => { reset(); toast('Day restarted from 07:00. Press Start.'); };
+const newDay = () => { state.seed = Math.floor(Math.random() * 1e6); reset(); toast('New random day ready. Press Start.'); };
+$('newDay').onclick = newDay; $('dlgNew').onclick = newDay;
+$('dlgClose').onclick = () => $('dialog').classList.remove('open');
+$('dlgAnalytics').onclick = () => { $('dialog').classList.remove('open'); showPage('analytics'); };
+$('export').onclick = exportExcel; $('dlgExport').onclick = exportExcel;
+$('inspClear').onclick = () => selectRobot(null);
+for (const id of ['lyTrails', 'lyLabels', 'lyIds', 'lyRoutes']) $(id).onchange = applyLayers;
+function applyLayers() {
+  const svg = $('map'); svg.classList.toggle('nolabels', !$('lyLabels').checked); svg.classList.toggle('noids', !$('lyIds').checked); svg.classList.toggle('noroutes', !$('lyRoutes').checked);
+  const tl = svg.querySelector('.trails'); if (tl) tl.style.display = $('lyTrails').checked ? '' : 'none';
+}
+for (const b of document.querySelectorAll('[data-dock]')) b.onclick = () => {
+  state.dock = b.dataset.dock;
+  for (const x of document.querySelectorAll('[data-dock]')) x.setAttribute('aria-selected', x === b);
+  for (const k of ['fleet', 'log', 'msgs']) $('dock-' + k).hidden = k !== state.dock;
+  $('dockSub').textContent = { fleet: 'Click a column to sort · click a row to inspect', log: 'Newest first · rule shown on the map', msgs: 'All four policies, same day' }[state.dock];
+  lastKey = '';
+};
+function applyTheme() {
+  document.documentElement.dataset.theme = state.theme;
+  $('themeBtn').innerHTML = state.theme === 'dark' ? '<svg class="i"><use href="#i-sun"/></svg><span>Light theme</span>' : '<svg class="i"><use href="#i-moon"/></svg><span>Dark theme</span>';
+  lastKey = '';
+}
+$('themeBtn').onclick = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); };
+window.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input, select, textarea')) return;
+  if (e.code === 'Space' && e.target.id === 'estop') { e.preventDefault(); return; }   /* Space must never release an e-stop by accident */
+  if (e.code === 'Space' && (e.target === document.body || e.target.closest('.main'))) { if (e.target.tagName === 'BUTTON') return; e.preventDefault(); $('play').click(); }
+  if ((e.key === 'r' || e.key === 'R') && !e.metaKey && !e.ctrlKey) $('restart').click();
+  if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey) setMapMode(!state.mapMode);
+  if (e.key === 'Escape' && state.mapMode) { setMapMode(false); return; }
+  if (e.key === 'Escape') { if ($('dialog').classList.contains('open')) $('dialog').classList.remove('open'); else selectRobot(null); }
+});
+
+/* ======================= FLEET EDITING ======================= */
+function nextId(key) { const pre = PROFILES[key].prefix; let n = 1; while (state.fleet.some(([id]) => id === pre + n)) n++; return pre + n; }
+function addRobot(key) {
+  if (state.fleet.length >= MAX_ROBOTS) { toast(`The fleet is full (${MAX_ROBOTS} robots). Remove one first.`, false); return; }
+  const id = nextId(key); state.fleet.push([id, key]); save(); reset();
+  toast(`Added ${id} (${PROFILES[key].model}). A new day has started.`);
+}
+function removeRobot(id) {
+  if (state.fleet.length <= 1) { toast('Keep at least one robot in the fleet.', false); return; }
+  state.fleet = state.fleet.filter(([x]) => x !== id); save(); reset();
+  toast(`Removed ${id}. A new day has started.`);
+}
+$('customForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const msg = $('libMsg');
+  const name = $('cName').value.trim(), wh = +$('cWh').value, run = +$('cRun').value, ch = +$('cCharge').value, cyc = +$('cCyc').value;
+  const win = $('cWin').value === '10-90' ? [10, 90] : [0, 100];
+  const errs = [];
+  if (!name) errs.push('a model name'); if (!(wh > 0)) errs.push('battery in Wh'); if (!(run > 0)) errs.push('runtime in hours');
+  if (!(ch > 0)) errs.push('charge time in minutes'); if (!(cyc > 0)) errs.push('charge cycles');
+  if (errs.length) { msg.className = 'msg err'; msg.textContent = 'Enter ' + errs.join(', ') + '.'; return; }
+  state.customCount++;
+  const key = 'custom' + state.customCount;
+  PROFILES[key] = { custom: true, prefix: 'C', model: name, maker: 'Custom', type: 'Custom model',
+    battery: `${wh} Wh`, batteryWh: wh, runtime: `${run} h`, charge: `${ch} min (${win[0]}–${win[1]}%)`, cycles: cyc.toLocaleString('en-US'), speed: '–',
+    source: '', sim: { runtimeH: run, chargeMin: ch, window: win, cycles: cyc }, simNote: 'Entered by you' };
+  $('customForm').reset(); msg.className = 'msg ok'; msg.textContent = `${name} added to the library and the fleet.`;
+  addRobot(key);
+});
+function buildManage() {
+  $('manageTbl').innerHTML = '<thead><tr><th>Robot</th><th>Model</th><th>Type</th><th>Runtime</th><th>Charge</th><th></th></tr></thead><tbody>' +
+    state.fleet.map(([id, k]) => { const p = PROFILES[k], s = p.sim;
+      return `<tr><td><b>${esc(id)}</b></td><td>${esc(p.model)}</td><td class="muted">${esc(p.type)}</td><td>${fmtRun(s.runtimeH)}</td><td>${s.chargeMin} min (${s.window[0]}–${s.window[1]}%)</td>
+        <td class="r"><button class="btn sm danger" data-rm="${esc(id)}">Remove</button></td></tr>`; }).join('') + '</tbody>';
+  for (const b of $('manageTbl').querySelectorAll('[data-rm]')) b.onclick = () => removeRobot(b.dataset.rm);
+}
+function buildLibrary() {
+  const counts = {}; for (const [, k] of state.fleet) counts[k] = (counts[k] || 0) + 1;
+  $('libTbl').innerHTML = '<thead><tr><th>Model</th><th>Type</th><th>Battery</th><th>Runtime</th><th>Charge time</th><th>Cycles</th><th>Simulation uses</th><th class="r">In fleet</th><th></th></tr></thead><tbody>' +
+    Object.entries(PROFILES).map(([k, p]) => {
+      const s = p.sim;
+      const uses = s ? `${fmtRun(s.runtimeH)} · ${s.chargeMin} min (${s.window[0]}–${s.window[1]}%) · ${s.cycles.toLocaleString('en-US')} cycles<br><span class="tag2">${esc(p.simNote)}</span>` : `<span class="tag2">${esc(p.simNote)}</span>`;
+      const name = p.source ? `<a href="${esc(p.source)}" target="_blank" rel="noopener">${esc(p.model)}</a>` : esc(p.model);
+      return `<tr><td class="wrap">${name}${p.measured ? '<span class="mbadge">measured</span>' : ''}<br><span class="tag2">${esc(p.maker)}</span></td><td class="wrap">${esc(p.type)}</td><td>${esc(p.battery)}</td><td class="wrap">${esc(p.runtime)}</td>
+        <td class="wrap">${esc(p.charge)}</td><td>${esc(p.cycles)}</td><td class="wrap">${uses}</td><td class="r">${counts[k] || 0}</td>
+        <td class="r">${s ? `<button class="btn sm" data-add="${k}">Add robot</button>` : ''}</td></tr>`;
+    }).join('') + '</tbody>';
+  for (const b of $('libTbl').querySelectorAll('[data-add]')) b.onclick = () => addRobot(b.dataset.add);
+}
+
+/* ======================= MAP ======================= */
+const SVGNS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+let robotEls = {}, padEls = [];
+function padPos(i) { const w = worlds[state.view]; return w.padNodes[i] === 'C4' ? C4_POS : hubPadPos(i); }
+const QUEUE_LINE = [[250, 546], [215, 485], [298, 440], [500, 440]];
+function queuePos(i) {
+  let d = i * 24;
+  for (let k = 1; k < QUEUE_LINE.length; k++) {
+    const [ax, ay] = QUEUE_LINE[k - 1], [bx, by] = QUEUE_LINE[k], L = Math.hypot(bx - ax, by - ay);
+    if (d <= L) return [ax + (bx - ax) * d / L, ay + (by - ay) * d / L]; d -= L;
+  }
+  return QUEUE_LINE[QUEUE_LINE.length - 1].slice();
+}
+const ROOMS = [
+  { x: 60, y: 33, w: 100, h: 557, name: 'Library', sub: 'South wing', tx: 72, ty: 300 },
+  { x: 165, y: 107, w: 120, h: 208, name: 'Offices', sub: 'Classrooms', tx: 177, ty: 133 },
+  { x: 165, y: 320, w: 120, h: 80, name: '24/7 Library', tx: 172, ty: 342 },
+  { x: 230, y: 36, w: 410, h: 48, name: 'Labs · restrooms · classrooms', tx: 244, ty: 65 },
+  { x: 330, y: 114, w: 297, h: 70, name: 'Classrooms · offices', sub: 'Student affairs', tx: 344, ty: 140 },
+  { x: 330, y: 550, w: 185, h: 68, name: 'Classrooms', tx: 344, ty: 590 },
+  { x: 515, y: 550, w: 345, h: 68, name: 'Offices · classrooms', tx: 529, ty: 590 },
+];
+const NOGO = [[755, 450, 34, 58, 'Z1'], [585, 465, 120, 40, 'Z2'], [220, 398, 42, 24, 'Z3'], [160, 548, 20, 74, 'Z4'], [358, 266, 106, 80, 'Z5']];
+function buildMap() {
+  const svg = $('map'); svg.innerHTML = '';
+  const w0 = worlds[state.view];
+  const defs = el('defs', {}, svg);
+  const pat = el('pattern', { id: 'grid', width: 25, height: 25, patternUnits: 'userSpaceOnUse' }, defs);
+  el('path', { d: 'M25 0H0V25', fill: 'none', class: 'm-gridline', 'stroke-width': 1 }, pat);
+  const ng = el('pattern', { id: 'nogo', width: 8, height: 8, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
+  el('line', { x1: 0, y1: 0, x2: 0, y2: 8, stroke: 'var(--danger)', 'stroke-width': 1.5, opacity: .6 }, ng);
+  el('rect', { width: 1000, height: 660, class: 'm-bg' }, svg);
+  el('rect', { width: 1000, height: 660, fill: 'url(#grid)' }, svg);
+  const tx = (p, x, y, t, cls, extra = {}) => { const e = el('text', Object.assign({ x, y, class: cls }, extra), p); e.textContent = t; return e; };
+  el('polygon', { points: '60,32 640,32 640,190 860,190 860,622 160,622 160,592 60,592', class: 'm-floor' }, svg);
+  const rooms = el('g', {}, svg);
+  el('path', { d: 'M413,184 L725,184 L725,313 L600,316 Q530,322 520,422 C480,460 340,450 326,330 C318,250 360,190 413,184 Z', class: 'm-court' }, rooms);
+  tx(rooms, 350, 215, 'Courtyard', 'm-label'); tx(rooms, 350, 231, 'Covered atrium', 'm-sublabel');
+  el('path', { d: 'M600,318 L760,318 L760,422 L524,422 Q532,324 600,318 Z', class: 'm-room' }, rooms);
+  tx(rooms, 600, 362, 'Labs', 'm-label'); tx(rooms, 600, 378, 'Glass wall to courtyard', 'm-sublabel');
+  for (const r of ROOMS) { el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 4, class: 'm-room' }, rooms); tx(rooms, r.tx, r.ty, r.name, 'm-label'); if (r.sub) tx(rooms, r.tx, r.ty + 16, r.sub, 'm-sublabel'); }
+  el('rect', { x: 760, y: 195, width: 95, height: 118, rx: 4, class: 'm-dash' }, rooms); tx(rooms, 768, 300, 'Entrance hall', 'm-sublabel');
+  el('rect', { x: 641, y: 100, width: 70, height: 88, rx: 4, class: 'm-dash' }, rooms); tx(rooms, 648, 128, 'Coffee Hub', 'm-sublabel'); tx(rooms, 648, 142, 'outside', 'm-sublabel');
+  for (const [x, y, ww, h, z] of NOGO) { el('rect', { x, y, width: ww, height: h, rx: 3, class: 'm-nogo' }, svg); tx(svg, x + ww + 4, y + 11, z, 'm-nogotext'); }
+  el('line', { x1: 945, y1: 228, x2: 872, y2: 228, class: 'm-arrow' }, svg); el('path', { d: 'M880 222 L870 228 L880 234', class: 'm-arrow' }, svg);
+  tx(svg, 874, 216, 'Entrance', 'm-sublabel'); tx(svg, 60, 652, 'Emergency exit ↓', 'm-sublabel');
+  tx(svg, 500, 20, 'West', 'm-sublabel', { 'text-anchor': 'middle' }); tx(svg, 500, 655, 'East', 'm-sublabel', { 'text-anchor': 'middle' });
+  tx(svg, 932, 330, 'North →', 'm-sublabel'); tx(svg, 12, 330, 'South', 'm-sublabel');
+  const roads = el('g', {}, svg);
+  for (const [a, b] of EDGES) { const [x1, y1] = NODES[a], [x2, y2] = NODES[b]; el('line', { x1, y1, x2, y2, class: 'm-road', 'stroke-width': 14, 'stroke-linecap': 'round' }, roads); }
+  for (const [a, b] of EDGES) { const [x1, y1] = NODES[a], [x2, y2] = NODES[b]; el('line', { x1, y1, x2, y2, class: 'm-roadline', 'stroke-width': 1.2, 'stroke-dasharray': '7 7' }, roads); }
+  for (const st of STATIONS) {
+    const [x, y] = NODES[st.node];
+    el('circle', { cx: x, cy: y, r: 6.5, class: 'm-st' }, roads);
+    const t = tx(roads, x, y - 11, st.id, 'm-sttext', { 'text-anchor': 'middle' }); el('title', {}, t).textContent = st.name;
+  }
+  const hub = el('g', {}, svg), n = state.chargers;
+  el('rect', { x: 180, y: 550, width: 150, height: 68, rx: 6, class: 'm-hub', 'stroke-width': 1.2 }, hub);
+  tx(hub, 186, 638, 'Robot room · charging hub', 'm-hubtext');
+  tx(hub, 300, 540, '← Queue', 'm-qtext', { 'text-anchor': 'start' });
+  padEls = [];
+  w0.padNodes.forEach((node, i) => {
+    const [x, y] = padPos(i), c4 = node === 'C4';
+    padEls.push(el('rect', { x: x - 15, y: y - 15, width: 30, height: 30, rx: 7, class: 'm-pad' + (c4 ? ' c4' : '') }, hub)); hoverTip(padEls[i], 'pad', i);
+    tx(hub, c4 ? x : x, c4 ? y - 21 : y + 27, w0.padName(i), c4 ? 'm-c4text' : 'm-padno', { 'text-anchor': 'middle' });
+  });
+  const routeLayer = el('g', { class: 'routes' }, svg);
+  const trailLayer = el('g', { class: 'trails' }, svg);
+  robotEls = {};
+  const layer = el('g', {}, svg);
+  for (const [id] of state.fleet) {
+    const trail = el('polyline', { class: 'm-trail', points: '' }, trailLayer);
+    const route = el('polyline', { class: 'm-route', points: '' }, routeLayer), routeEnd = el('circle', { r: 4, class: 'm-routeend', visibility: 'hidden' }, routeLayer);
+    const g = el('g', { style: 'cursor:pointer', role: 'button', 'aria-label': 'Robot ' + id }, layer);
+    const sel = el('circle', { r: 20, class: 'm-sel', opacity: 0 }, g);
+    el('circle', { r: 17.5, class: 'm-stop' }, g);
+    const low = el('circle', { r: 19, class: 'm-low' }, g);
+    el('circle', { r: 14, cy: 2, class: 'm-shadow' }, g);
+    el('circle', { r: 13, class: 'm-rtrack' }, g);
+    const arc = el('circle', { r: 13, class: 'm-rarc hi', transform: 'rotate(-90)', pathLength: 100, 'stroke-dasharray': '0 100' }, g);
+    const core = el('circle', { r: 7.5, class: 'm-rcore st-working' }, g);
+    const label = el('text', { 'text-anchor': 'middle', y: 29, class: 'm-rid' }, g); label.textContent = id;
+    g.addEventListener('click', () => selectRobot(id));
+    hoverTip(g, 'robot', id);
+    robotEls[id] = { g, arc, core, sel, trail, route, routeEnd, low };
+  }
+  applyLayers();
+}
+function robotDrawPos(w, r, frac) {
+  if (r.state === 'charging') return padPos(r.pad);
+  if (r.state === 'waiting') {
+    if (r.node === 'C4') { const k = w.queue.filter(q => q.node === 'C4').indexOf(r); return [C4_POS[0] + 26 + k * 24, C4_POS[1] + 6]; }
+    return queuePos(w.queue.filter(q => q.node !== 'C4').indexOf(r));
+  }
+  const tr = r.trace;   /* follow the corners the robot passed during this minute */
+  if (tr && tr.length > 2) {
+    let total = 0; for (let i = 1; i < tr.length; i++) total += Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]);
+    let d = total * frac;
+    for (let i = 1; i < tr.length; i++) { const L = Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]);
+      if (d <= L || i === tr.length - 1) { const f = L ? Math.min(1, d / L) : 1; return [tr[i - 1][0] + (tr[i][0] - tr[i - 1][0]) * f, tr[i - 1][1] + (tr[i][1] - tr[i - 1][1]) * f]; } d -= L; }
+  }
+  return [r.prev[0] + (r.pos[0] - r.prev[0]) * frac, r.prev[1] + (r.pos[1] - r.prev[1]) * frac];
+}
+/* ---- Info box: hover (mouse) or tap (touch) a robot or a charging station ---- */
+const tipState = { kind: null, id: null };
+function hoverTip(node, kind, id) {
+  const show = ev => { tipState.kind = kind; tipState.id = id; placeTip(ev); updateTip(); };
+  node.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse') show(ev); });
+  node.addEventListener('pointermove', ev => { if (ev.pointerType === 'mouse' && tipState.id === id && tipState.kind === kind) placeTip(ev); });
+  node.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse') hideTip(); });
+  node.addEventListener('pointerdown', ev => { if (ev.pointerType !== 'mouse') { ev.stopPropagation(); show(ev); } });
+}
+function placeTip(ev) {
+  const box = document.querySelector('.mapbox').getBoundingClientRect(), t = $('tip');
+  let x = ev.clientX - box.left + 14, y = ev.clientY - box.top + 14;
+  if (x + 200 > box.width) x -= 228; if (y + 130 > box.height) y -= 150;
+  t.style.left = Math.max(6, x) + 'px'; t.style.top = Math.max(6, y) + 'px';
+}
+function hideTip() { tipState.kind = null; $('tip').classList.remove('show'); }
+document.addEventListener('pointerdown', ev => { if (ev.pointerType !== 'mouse' && !ev.target.closest('#map g')) hideTip(); });
+function updateTip() {
+  if (!tipState.kind) return;
+  const w = worlds[state.view], t = $('tip');
+  if (tipState.kind === 'robot') {
+    const r = w.robots.find(x => x.id === tipState.id); if (!r) return hideTip();
+    t.innerHTML = `<div class="row"><b>${esc(r.id)}</b><span class="mut">${esc(r.model)}</span></div>
+      <div class="row"><span>Battery</span><b style="color:${socVar(r.soc)}">${r.soc.toFixed(1)}%</b></div>
+      <div class="row"><span>State</span><span class="${ST[r.state]}">${STATE_NAME[r.state]}</span></div>
+      ${r.lf ? `<div class="row"><span>Pack voltage</span><b>${lfVolts(r.soc).toFixed(2)} V</b></div>` : ''}
+      <div class="row"><span>Work left</span><span>${fmtDur(w.minutesLeft(r))}</span></div>
+      <div class="row"><span>Health</span><span>${r.soh.toFixed(2)}%</span></div>
+      <div class="row"><span>Charges today</span><span>${r.charges}</span></div>`;
+  } else {
+    const r = w.pads[tipState.id];
+    t.innerHTML = `<div class="row"><b>Dock ${w.padName(tipState.id)}</b><span class="mut">${POLICIES[state.view].short}</span></div>` +
+      (r ? `<div class="row"><span>Charging</span><b>${esc(r.id)}</b></div><div class="row"><span>Battery</span><b style="color:${socVar(r.soc)}">${r.soc.toFixed(1)}%</b></div><div class="row"><span>Charges to</span><span>${w.chargeTarget(r)}%</span></div>`
+         : `<div class="row"><span class="mut">Free</span></div>`);
+  }
+  t.classList.add('show');
+}
+
+/* ---- Map mode: big map + robots only, for presenting ---- */
+function setMapMode(on) {
+  if (on && state.page !== 'live') showPage('live');
+  document.body.classList.toggle('mapmode', on); state.mapMode = on;
+  $('mapMode').classList.toggle('mm-on', on); $('mapMode').textContent = on ? 'Exit map mode' : 'Map mode';
+  try {
+    if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  } catch (e) { /* fullscreen not allowed here: the layout still switches */ }
+  hideTip(); lastKey = '';
+}
+$('mapMode').onclick = () => setMapMode(!state.mapMode);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && state.mapMode) setMapMode(false); });
+
+function selectRobot(id) { state.selected = id && state.selected !== id ? id : null; lastKey = ''; render(state.running ? state.simT % 1 : 1); }
+
+/* ======================= KPIs ======================= */
+const KPIS = [
+  { id: 'working', label: 'Robots working now', get: w => w.robots.filter(r => r.state === 'working').length, fmt: v => String(v), unit: w => ` / ${w.robots.length}`, better: 'high', spark: w => w.workHist },
+  { id: 'avail', label: 'Availability today', get: w => w.availability(), fmt: v => v.toFixed(1), unit: () => '%', better: 'high' },
+  { id: 'wait', label: 'Time in queue', get: w => w.waitMin, fmt: v => fmtN(v), unit: () => ' min', better: 'low', spark: w => w.qHist },
+  { id: 'minw', label: 'Fewest working at once', get: w => w.minWorking, fmt: v => String(v), unit: w => ` / ${w.robots.length}`, better: 'high' },
+  { id: 'energy', label: 'Grid energy so far', get: w => w.gridKWh(), fmt: v => v.toFixed(2), unit: w => w.t ? ` kWh · avg ${Math.round(w.avgGridW())} W` : ' kWh', better: '', spark: w => w.gridCum, sub: w => w.t ? `avg ${Math.round(w.avgGridW())} W · ${Math.round(w.whPerWorkH())} Wh per work h` : '' },
+  { id: 'soh', label: 'Health loss / 1k work h', get: w => w.healthLossPerKh(), fmt: v => v.toFixed(2), unit: () => '%', better: 'low' },
+];
+function buildKpis() {
+  $('kpis').innerHTML = KPIS.map(k => `<div class="card kpi" id="k-${k.id}"><span class="lbl">${k.label}</span><span class="val">–</span><span class="cmp">&nbsp;</span><div class="viz"></div></div>`).join('');
+}
+function sparkSvg(series, max) {
+  const pts = h => h.map((v, i) => `${(i / DAY_MIN * 100).toFixed(2)},${(28 - v / max * 26).toFixed(1)}`).join(' ');
+  return '<svg viewBox="0 0 100 30" preserveAspectRatio="none">' + series.map(x => `<polyline points="${pts(x.h)}" fill="none" stroke="${x.c}" stroke-width="${x.main ? 2 : 1.2}"${RULE_DASH[x.k].length ? ` stroke-dasharray="${RULE_DASH[x.k].join(' ')}" stroke-linecap="round"` : ''}${x.main ? '' : ' opacity=".75"'} vector-effect="non-scaling-stroke"/>`).join('') + '</svg>';
+}
+function renderKpis() {
+  const w = worlds[state.view], os = others(state.view), started = w.t > 0;
+  for (const k of KPIS) {
+    const box = $('k-' + k.id), v = k.get(w);
+    /* "Best" tag: which rule leads on this measure (only where higher/lower is clearly better, no tag on a tie) */
+    let pill = '';
+    if (started && k.better) {
+      const vals = RULES.map(o => k.get(worlds[o])), best = k.better === 'high' ? Math.max(...vals) : Math.min(...vals);
+      const lead = RULES.filter((o, i) => Math.abs(vals[i] - best) < 1e-9);
+      if (lead.length === 1) pill = lead[0] === state.view ? `<span class="bestpill" style="--c:var(--working)">▲ Best</span>`
+        : `<span class="bestpill" style="--c:var(${RULE_VAR[lead[0]]})">Best: ${POLICIES[lead[0]].short} ${k.fmt(best)}</span>`;
+    }
+    box.querySelector('.val').innerHTML = started || k.id === 'working' || k.id === 'minw' ? `${k.fmt(v)}<small>${esc(k.unit(w))}</small>${pill}` : '–';
+    box.querySelector('.cmp').innerHTML = !started ? os.map(o => `${POLICIES[o].short} –`).join(' · ') : os.map(o => {
+      const ov = k.get(worlds[o]); let cls = '';
+      if (k.better && Math.abs(v - ov) > 1e-9) cls = (k.better === 'high' ? v > ov : v < ov) ? 'good' : 'bad';
+      return `${POLICIES[o].short} <b class="${cls}">${k.fmt(ov)}</b>`; }).join(' · ');
+    box.title = k.sub ? k.sub(w) : '';
+    const viz = box.querySelector('.viz'), order = [...os, state.view];
+    if (k.spark) {
+      const all = order.flatMap(o => k.spark(worlds[o]));
+      const max = k.id === 'working' ? w.robots.length : Math.max(1e-9, ...all);
+      viz.innerHTML = sparkSvg(order.map(o => ({ k: o, h: k.spark(worlds[o]), c: `var(${RULE_VAR[o]})`, main: o === state.view })), max);
+    } else {
+      const vals = RULES.map(o => k.get(worlds[o]));
+      const max = k.id === 'avail' ? 100 : k.id === 'minw' ? w.robots.length : Math.max(...vals, 1e-9);
+      viz.innerHTML = '<div class="bars">' + RULES.map(o => `<div title="${POLICIES[o].name}"><i style="width:${(started ? k.get(worlds[o]) / max * 100 : 0).toFixed(1)}%;background:var(${RULE_VAR[o]});opacity:${o === state.view ? 1 : .55}"></i></div>`).join('') + '</div>';
+    }
+  }
+}
+
+/* ======================= INSPECTOR ======================= */
+function etaCharge(r, P) {
+  let s = r.soc, m = 0;
+  if (s < TAPER_ABOVE) { const to = Math.min(P.chargeTo, TAPER_ABOVE); m += Math.max(0, to - s) / r.rate; s = Math.max(s, to); }
+  if (P.chargeTo > TAPER_ABOVE && s < P.chargeTo) m += (P.chargeTo - s) / (r.rate * TAPER);
+  return m;
+}
+function gaugeSvg(v, color) {
+  const C = 2 * Math.PI * 46;
+  return `<div class="gauge"><svg viewBox="0 0 112 112"><circle class="g-track" cx="56" cy="56" r="46"/><circle class="g-val" cx="56" cy="56" r="46" stroke="${color}" stroke-dasharray="${(C * v / 100).toFixed(1)} ${C.toFixed(1)}"/></svg>
+    <div class="g-txt"><div><b>${Math.round(v)}%</b><small>battery</small></div></div></div>`;
+}
+function socChart(r, P) {
+  const W = 300, H = 70, pts = r.socHist.map((v, i) => `${(i / DAY_MIN * W).toFixed(1)},${(H - v / 100 * H).toFixed(1)}`).join(' ');
+  const y = H - P.goAt / 100 * H;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:70px;display:block;overflow:visible">
+    <rect width="${W}" height="${H}" fill="var(--surface-2)" rx="6"/>
+    <line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="var(--danger)" stroke-dasharray="4 4" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".7"/>
+    <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.8" vector-effect="non-scaling-stroke"/></svg>
+    <div class="muted" style="font-size:11.5px;display:flex;justify-content:space-between;margin-top:4px"><span>07:00</span><span>Dashed line: go-to-charge level ${P.goAt}%</span><span>23:00</span></div>`;
+}
+function chargerRings(w, P) {
+  const C = 2 * Math.PI * 30, a = (P.chargeTo / 100) * 2 * Math.PI - Math.PI / 2;
+  const tick = `<line class="tk" x1="${(42 + 24 * Math.cos(a)).toFixed(1)}" y1="${(42 + 24 * Math.sin(a)).toFixed(1)}" x2="${(42 + 37 * Math.cos(a)).toFixed(1)}" y2="${(42 + 37 * Math.sin(a)).toFixed(1)}"/>`;
+  const jam = w.pads.every(Boolean) && w.queue.length > 0;
+  const rings = w.pads.map((r, i) => r
+    ? `<div class="ring click" data-sel="${esc(r.id)}" title="Dock ${w.padName(i)}: ${esc(r.id)} charging to ${w.chargeTarget(r)}%"><svg viewBox="0 0 84 84">
+        <circle class="rt" cx="42" cy="42" r="30"/><circle class="rv" cx="42" cy="42" r="30" transform="rotate(-90 42 42)" stroke-dasharray="${(C * r.soc / 100).toFixed(1)} ${C.toFixed(1)}"/>${tick}
+        <text class="id" x="42" y="41" text-anchor="middle">${esc(r.id)}</text><text class="pc" x="42" y="55" text-anchor="middle">${Math.round(r.soc)}%</text></svg>
+        <small>${w.padName(i)} · to ${w.chargeTarget(r)}%</small></div>`
+    : `<div class="ring free" title="Dock ${w.padName(i)}: free"><svg viewBox="0 0 84 84"><circle class="rt" cx="42" cy="42" r="30"/>${tick}<text class="fr" x="42" y="46" text-anchor="middle">Free</text></svg><small>${w.padName(i)}</small></div>`).join('');
+  return `<div class="rings${jam ? ' jam' : ''}">${rings}</div>` + (jam ? `<div class="jamnote">All stations busy · ${w.queue.length} waiting</div>` : '');
+}
+function renderMapChargers() {
+  const w = worlds[state.view], P = w.pol;
+  $('mmChargers').innerHTML = `<div class="sec-title"><span>Charging docks</span><span>${w.pads.filter(Boolean).length} / ${w.pads.length} busy</span></div>` + chargerRings(w, P);
+}
+function renderInspector() {
+  const w = worlds[state.view], P = w.pol, r = state.selected && w.robots.find(x => x.id === state.selected);
+  $('inspClear').hidden = !r;
+  if (r) {
+    $('inspTitle').textContent = 'Robot details';
+    let next = '';
+    if (r.state === 'working') next = r.resv ? `<div><small>Leaves for charging in</small><b>${fmtDur(r.resv.depart - w.t)}</b></div>` : `<div><small>Next charge in about</small><b>${fmtDur((r.soc - P.goAt) / r.drain)}</b></div>`;
+    else if (r.state === 'charging') next = `<div><small>Charged to ${w.chargeTarget(r)}% in</small><b>${fmtDur(etaCharge(r, P))}</b></div>`;
+    else if (r.state === 'waiting') next = `<div><small>Queue position</small><b>#${w.queue.indexOf(r) + 1} of ${w.queue.length}</b></div>`;
+    else next = `<div><small>Heading to</small><b>${r.dest === 'C4' ? 'Dock C4' : 'Charging hub'}</b></div>`;
+    $('insp').innerHTML = `
+      <div class="ins-head"><span class="rbadge ${ST[r.state]}">${esc(r.id)}</span><div><b>${esc(r.id)} · ${esc(r.model)}</b><small>${esc(PROFILES[r.key].type)}</small></div></div>
+      <div><span class="pill ${ST[r.state]}">${STATE_NAME[r.state]}</span></div>
+      <div class="gauge-row">${gaugeSvg(r.soc, socVar(r.soc))}
+        <div class="kv one">${next}<div><small>Battery health</small><b>${r.soh.toFixed(3)}%</b></div><div><small>Drain rate</small><b>${(r.drain * 60).toFixed(1)}% per hour</b></div>${r.lf ? `<div><small>Pack voltage</small><b>${lfVolts(r.soc).toFixed(2)} V</b></div>` : `<div><small>Work left</small><b>${fmtDur(w.minutesLeft(r))}</b></div>`}</div></div>
+      <div class="kv"><div><small>Minutes working</small><b>${fmtN(r.workMin)}</b></div><div><small>Minutes in queue</small><b>${fmtN(r.waitMin)}</b></div>
+        <div><small>Charges started</small><b>${r.charges}</b></div><div><small>Share of day working</small><b>${w.t ? (100 * r.workMin / w.t).toFixed(0) + '%' : '–'}</b></div>
+        <div><small>Energy used today</small><b>${(r.eUsed / 1000).toFixed(2)} kWh</b></div><div><small>Battery capacity</small><b>${r.wh ? fmtN(r.wh) + ' Wh' : '–'}</b></div></div>
+      ${r.resv ? `<div class="resv">Booked <b>${w.padName(r.resv.pad)}</b>, ${fmtClock(r.resv.start)}–${fmtClock(r.resv.end)}${r.state === 'working' ? ` · leaves at <b>${fmtClock(r.resv.depart)}</b>` : ''}</div>`
+        : (P.order === 'reserve' && r.state === 'working' ? `<div class="resv">No booking yet · plans its charge below ${P.planAt}%</div>` : '')}
+      <div><div class="sec-title"><span>Battery today</span></div>${socChart(r, P)}</div>`;
+    return;
+  }
+  $('inspTitle').textContent = 'Fleet overview';
+  const cnt = { working: 0, toCharger: 0, waiting: 0, charging: 0 }; for (const x of w.robots) cnt[x.state]++;
+  const N = w.robots.length;
+  const bar = Object.keys(cnt).map(k => `<i style="flex-grow:${cnt[k]};background:var(${STATE_VAR[k]})"></i>`).join('');
+  const leg = Object.keys(cnt).map(k => `<span><i class="dot" style="background:var(${STATE_VAR[k]})"></i>${STATE_NAME[k]}<b>${cnt[k]}</b></span>`).join('');
+  const q = P.order === 'lowest' ? w.queue.slice().sort((a, b) => a.soc - b.soc) : P.order === 'minutes' ? w.queue.slice().sort((a, b) => w.minutesLeft(a) - w.minutesLeft(b)) : w.queue;
+  const queue = q.length ? q.slice(0, 5).map((r, i) => `<div class="srow click" data-sel="${esc(r.id)}"><span class="tag">#${i + 1}</span><b>${esc(r.id)}</b><span class="r">${Math.round(r.soc)}%</span></div>`).join('') +
+    (q.length > 5 ? `<div class="muted" style="font-size:12px">+ ${q.length - 5} more</div>` : '') : '<div class="srow"><span class="muted">Nobody waiting</span></div>';
+  const leaveIn = r => r.resv ? r.resv.depart - w.t : (r.soc - P.goAt) / r.drain;
+  const next = w.robots.filter(r => r.state === 'working').sort((a, b) => leaveIn(a) - leaveIn(b)).slice(0, 3)
+    .map(r => `<div class="srow click" data-sel="${esc(r.id)}"><b>${esc(r.id)}</b><span class="minibar"><i style="width:${r.soc.toFixed(0)}%;background:${socVar(r.soc)}"></i></span><span>${Math.round(r.soc)}%</span><span class="r">${r.resv ? 'leaves' : ''} in ~${fmtDur(leaveIn(r))}</span></div>`).join('')
+    || '<div class="srow"><span class="muted">No robot working</span></div>';
+  $('insp').innerHTML = `
+    <div><div class="sec-title"><span>Fleet state</span><span>${N} robots</span></div><div class="statebar">${bar}</div><div class="statelegend">${leg}</div></div>
+    <div><div class="sec-title"><span>Charging docks</span><span>${w.pads.filter(Boolean).length} / ${w.pads.length} busy</span></div>${chargerRings(w, P)}</div>
+    ${P.order === 'reserve' ? schedule(w) : ''}
+    <div><div class="sec-title"><span>${P.order === 'reserve' ? 'Waiting at the hub' : 'Queue'}</span><span>${P.order === 'lowest' ? 'lowest battery first' : P.order === 'reserve' ? 'by booking' : P.order === 'minutes' ? 'fewest minutes left first' : 'first come, first served'}</span></div><div class="rows">${queue}</div></div>
+    <div><div class="sec-title"><span>Next to charge</span></div><div class="rows">${next}</div></div>`;
+}
+
+/* Station bookings for the next 2 hours (cooperative rule): the calendar every robot can see. */
+function schedule(w) {
+  const H = 120, now = w.t;
+  const rows = w.res.map((list, i) => {
+    const bars = list.filter(x => x.end > now && x.start < now + H).map(x => {
+      const a = Math.max(0, x.start - now) / H * 100, b = Math.min(H, x.end - now) / H * 100, on = x.r.state === 'charging' && x.r.pad === i;
+      return `<i class="click" data-sel="${esc(x.r.id)}" title="${esc(x.r.id)} ${fmtClock(x.start)}–${fmtClock(x.end)}" style="left:${a.toFixed(1)}%;width:${Math.max(2, b - a).toFixed(1)}%;background:color-mix(in srgb, var(${on ? '--charging' : '--coop'}) ${on ? 45 : 28}%, transparent);border:1px solid var(${on ? '--charging' : '--coop'})">${esc(x.r.id)}</i>`;
+    }).join('');
+    return `<div class="sched-row"><span>${w.padName(i)}</span><div class="sched-track">${bars}</div></div>`;
+  }).join('');
+  return `<div><div class="sec-title"><span>Dock bookings · next 2 h</span><span>${w.res.flat().length} booked</span></div><div class="sched">${rows}</div>
+    <div class="sched-axis"><span>${fmtClock(now)}</span><span>${fmtClock(now + 60)}</span><span>${fmtClock(now + 120)}</span></div></div>`;
+}
+
+/* ======================= DOCK: FLEET TABLE, LOG, MESSAGES ======================= */
+const COLS = [
+  ['id', 'Robot', r => r.id], ['model', 'Model', r => r.model], ['state', 'State', r => STATE_NAME[r.state]], ['soc', 'Battery', r => r.soc],
+  ['soh', 'Health', r => r.soh], ['eUsed', 'Energy (Wh)', r => r.eUsed], ['workMin', 'Working (min)', r => r.workMin], ['waitMin', 'Queue (min)', r => r.waitMin], ['charges', 'Charges', r => r.charges],
+];
+function renderFleetTable() {
+  const w = worlds[state.view], { key, dir } = state.sort, col = COLS.find(c => c[0] === key);
+  const rows = w.robots.slice().sort((a, b) => { const x = col[2](a), y = col[2](b); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
+  $('fleetTbl').tHead.innerHTML = '<tr>' + COLS.map(([k, l]) => `<th class="sort${['soh', 'eUsed', 'workMin', 'waitMin', 'charges'].includes(k) ? ' r' : ''}" data-k="${k}">${l}${k === key ? `<span class="arr">${dir > 0 ? '↑' : '↓'}</span>` : ''}</th>`).join('') + '</tr>';
+  $('fleetTbl').tBodies[0].innerHTML = rows.map(r => `<tr class="click${state.selected === r.id ? ' sel' : ''}" data-sel="${esc(r.id)}">
+      <td><b>${esc(r.id)}</b></td><td>${esc(r.model)}</td><td><span class="pill ${ST[r.state]}">${STATE_NAME[r.state]}</span></td>
+      <td><span class="batt"><span class="minibar"><i style="width:${r.soc.toFixed(0)}%;background:${socVar(r.soc)}"></i></span>${Math.round(r.soc)}%</span></td>
+      <td class="r">${r.soh.toFixed(3)}%</td><td class="r">${fmtN(r.eUsed)}</td><td class="r">${fmtN(r.workMin)}</td><td class="r">${fmtN(r.waitMin)}</td><td class="r">${r.charges}</td></tr>`).join('');
+}
+function evColor(text) {
+  if (text.startsWith('E-stop') || text.startsWith('⚠')) return 'var(--danger)';
+  if (text.includes('booked')) return 'var(--coop)';
+  if (text.includes('gives up')) return 'var(--danger)';
+  if (text.includes('started charging')) return 'var(--charging)';
+  if (text.includes('joined')) return 'var(--queue)';
+  if (text.includes('→') || text.includes('heading') || text.includes('leaving') || text.includes('arrived')) return 'var(--tocharge)';
+  return 'var(--working)';
+}
+function renderLog() {
+  const w = worlds[state.view];
+  $('log').innerHTML = w.log.length ? w.log.slice(0, 60).map(e => `<li><time>${fmtClock(e.t)}</time><span class="ev" style="color:${evColor(e.text)}"></span><span>${esc(e.text)}</span></li>`).join('')
+    : '<li class="empty" style="display:block">No events yet. Press Start.</li>';
+}
+function renderMsgs() {
+  $('msgTbl').innerHTML = '<thead><tr><th>Rule</th><th class="r">Telemetry (robot → server)</th><th class="r">Control (server → robot)</th><th class="r">Robot-to-robot</th><th class="r">Slots given up</th><th class="r">AI decisions</th><th class="r">Total</th></tr></thead><tbody>' +
+    RULES.map(k => { const w = worlds[k];
+      return `<tr${k === state.view ? ' class="sel"' : ''}><td class="rule"><span class="dot" style="background:var(${RULE_VAR[k]});margin-right:8px"></span>${POLICIES[k].name}</td><td class="r">${fmtN(w.msgTel)}</td><td class="r">${fmtN(w.msgCtl)}</td>
+        <td class="r">${k === 'coop' ? fmtN(w.msgV2V) : '<span class="muted">–</span>'}</td><td class="r">${k === 'coop' ? w.swaps : '<span class="muted">–</span>'}</td><td class="r">${k === 'ai' ? fmtN(w.aiDec) : '<span class="muted">–</span>'}</td><td class="r"><b>${fmtN(w.msgTel + w.msgCtl + w.msgV2V)}</b></td></tr>`; }).join('') + '</tbody>';
+}
+
+/* ======================= CHARTS ======================= */
+function lineChart(c, series, opt = {}) {
+  const dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight; if (!W || !H) return;
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const nice = v => { const e = Math.pow(10, Math.floor(Math.log10(v))), f = v / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; };
+  const padL = 40, padR = 22, padT = 8, padB = 22, yMax = opt.yMax || nice(Math.max(1e-6, ...series.flatMap(s => s.data)));
+  const X = t => padL + (W - padL - padR) * t / DAY_MIN, Y = v => padT + (H - padT - padB) * (1 - v / yMax);
+  ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = css('--text-3'); ctx.strokeStyle = css('--border'); ctx.lineWidth = 1;
+  const nT = Number.isInteger(yMax) ? (yMax <= 6 ? yMax : yMax % 5 === 0 ? 5 : 4) : (Math.round(yMax / Math.pow(10, Math.floor(Math.log10(yMax)))) === 5 ? 5 : 4);
+  for (let i = 0; i <= nT; i++) { const v = yMax * i / nT, y = Math.round(Y(v)) + .5; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.textAlign = 'right'; ctx.fillText(opt.fmt ? opt.fmt(v) : (Math.round(v * 10) / 10), padL - 6, y + 4); }
+  ctx.textAlign = 'center'; for (const h of [8, 11, 14, 17, 20, 23]) ctx.fillText(String(h).padStart(2, '0') + ':00', X((h - START_H) * 60), H - 5);
+  for (const s of series) {
+    if (!s.data.length) continue;
+    const path = () => { ctx.beginPath(); s.data.forEach((v, i) => { const x = X(i + 1), y = Y(v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); };
+    if (s.fill) { path(); ctx.lineTo(X(s.data.length), Y(0)); ctx.lineTo(X(1), Y(0)); ctx.closePath();
+      const g = ctx.createLinearGradient(0, padT, 0, H - padB); g.addColorStop(0, s.color + '33'); g.addColorStop(1, s.color + '00'); ctx.fillStyle = g; ctx.fill(); }
+    path(); ctx.setLineDash(s.dash || []); ctx.lineCap = 'round'; ctx.strokeStyle = s.color; ctx.lineWidth = s.main ? 2.6 : 1.6; ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
+  }
+}
+function cumAvail(w) { let s = 0; const N = w.robots.length; return w.workHist.map((v, i) => (s += v, 100 * s / (N * (i + 1)))); }
+function movingAvg(h, n) { let s = 0; return h.map((v, i) => { s += v; if (i >= n) s -= h[i - n]; return s / Math.min(i + 1, n); }); }
+function renderAnalytics() {
+  const W3 = RULES.map(k => worlds[k]), col = k => css(RULE_VAR[k]);
+  const three = f => RULES.map(k => ({ data: f(worlds[k]), color: col(k), dash: RULE_DASH[k], main: k === state.view, fill: k === state.view }));
+  lineChart($('anWork'), three(w => w.workHist), { yMax: W3[0].robots.length });
+  lineChart($('anAvail'), three(cumAvail), { yMax: 100, fmt: v => Math.round(v) + '%' });
+  lineChart($('anQueue'), three(w => w.qHist), { yMax: Math.max(2, ...W3.flatMap(w => w.qHist)) });
+  lineChart($('anUtil'), three(w => w.busyHist), { yMax: W3[0].chargers });
+  lineChart($('anEnergy'), three(w => w.gridCum), { fmt: v => +v.toFixed(1) });
+  lineChart($('anPower'), three(w => movingAvg(w.gridHist, 15)), { fmt: v => Math.round(v) });
+  const t = W3[0].t;
+  $('sumTbl').innerHTML = `<thead><tr><th>Measure</th>${RULES.map(k => `<th class="r"><span class="dot" style="background:var(${RULE_VAR[k]});margin-right:6px"></span>${POLICIES[k].name}</th>`).join('')}</tr></thead><tbody>` +
+    summaryRows().map(r => { const vals = r.slice(1, RULES.length + 1), win = t ? winners(vals, r[RULES.length + 1]) : [];
+      return `<tr><td>${r[0]}</td>${vals.map((v, i) => `<td class="r${win[i] ? ' win' : ''}">${t ? v.toLocaleString('en-US') : '–'}</td>`).join('')}</tr>`; }).join('') + '</tbody>';
+  $('anSub').textContent = t ? `Simulated up to ${fmtClock(t)} · ${W3[0].chargers} docks · ${W3[0].robots.length} robots · best value in green` : 'Press Start to run the day';
+  const pct = r => t ? (100 * r.workMin / t).toFixed(0) + '%' : '–';
+  $('robotTbl').innerHTML = `<thead><tr><th>Robot</th><th>Model</th>${['Working', 'Queue min', 'Charges', 'Energy kWh'].map(h => RULES.map(k => `<th class="r">${h} · ${POLICIES[k].short}</th>`).join('')).join('')}</tr></thead><tbody>` +
+    W3[0].robots.map((rb, i) => { const rs = W3.map(w => w.robots[i]);
+      return `<tr><td><b>${esc(rb.id)}</b></td><td>${esc(rb.model)}</td>${rs.map(r => `<td class="r">${pct(r)}</td>`).join('')}${rs.map(r => `<td class="r">${fmtN(r.waitMin)}</td>`).join('')}${rs.map(r => `<td class="r">${r.charges}</td>`).join('')}${rs.map(r => `<td class="r">${(r.eUsed / 1000).toFixed(2)}</td>`).join('')}</tr>`; }).join('') + '</tbody>';
+}
+for (const l of document.querySelectorAll('[data-legend]')) l.innerHTML = RULES.map(k => `<span><svg width="26" height="6" aria-hidden="true"><line x1="2" y1="3" x2="24" y2="3" stroke="var(${RULE_VAR[k]})" stroke-width="2.5" stroke-linecap="round"${RULE_DASH[k].length ? ` stroke-dasharray="${RULE_DASH[k].join(' ')}"` : ''}/></svg>${POLICIES[k].short}</span>`).join('');
+
+/* Live panels are redrawn several times a second, so clicks are handled on press, on the stable parent elements. */
+$('fleetTbl').addEventListener('pointerdown', e => {
+  const th = e.target.closest('th[data-k]');
+  if (th) { const k = th.dataset.k; state.sort = { key: k, dir: state.sort.key === k ? -state.sort.dir : 1 }; lastKey = ''; return; }
+  const tr = e.target.closest('tr[data-sel]'); if (tr) selectRobot(tr.dataset.sel);
+});
+$('insp').addEventListener('pointerdown', e => { const b = e.target.closest('[data-sel]'); if (b) selectRobot(b.dataset.sel); });
+$('mmChargers').addEventListener('pointerdown', e => { const b = e.target.closest('[data-sel]'); if (b) selectRobot(b.dataset.sel); });
+
+/* ======================= RENDER ======================= */
+let lastHeavy = 0;
+function render(frac) {
+  const w = worlds[state.view];
+  w.pads.forEach((r, i) => padEls[i] && padEls[i].classList.toggle('busy', !!r));
+  for (const r of w.robots) {
+    const e = robotEls[r.id]; if (!e) continue;
+    const [x, y] = robotDrawPos(w, r, frac);
+    e.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(.72)`);
+    e.arc.setAttribute('stroke-dasharray', `${r.soc.toFixed(1)} 100`); e.arc.setAttribute('class', 'm-rarc ' + socClass(r.soc));
+    e.core.setAttribute('class', 'm-rcore ' + ST[r.state]);
+    const lowOn = r.soc < 20 && r.state !== 'charging'; if (e.low.classList.contains('on') !== lowOn) e.low.classList.toggle('on', lowOn);
+    e.sel.setAttribute('opacity', state.selected === r.id ? 1 : 0);
+    const tr = trails[r.id] || (trails[r.id] = []);
+    if (r.state === 'working' || r.state === 'toCharger') {
+      const l = tr[tr.length - 1];
+      if (l && Math.hypot(l[0] - x, l[1] - y) > 45) tr.length = 0;
+      if (!l || Math.hypot(l[0] - x, l[1] - y) > 4) { tr.push([x, y]); if (tr.length > 18) tr.shift(); }
+    } else tr.length = 0;
+    e.trail.setAttribute('points', tr.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '));
+    e.trail.setAttribute('class', 'm-trail ' + ST[r.state]);
+    if (r.state === 'toCharger' && r.path.length) {   /* remaining planned path to the hub */
+      const pts = [[x, y], ...r.path.map(n => NODES[n])], end = pts[pts.length - 1];
+      e.route.setAttribute('points', pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '));
+      e.routeEnd.setAttribute('cx', end[0]); e.routeEnd.setAttribute('cy', end[1]); e.routeEnd.setAttribute('visibility', 'visible');
+    } else if (e.route.getAttribute('points')) { e.route.setAttribute('points', ''); e.routeEnd.setAttribute('visibility', 'hidden'); }
+  }
+  $('clock').textContent = fmtClock(state.simT);
+  const pct = 100 * Math.min(state.simT, DAY_MIN) / DAY_MIN;
+  $('dayFill').style.width = pct + '%'; $('dayLabel').textContent = `Day ${Math.round(pct)}%`;
+  $('mapSub').textContent = POLICIES[state.view].name;
+  const key = [state.view, w.t, state.selected, state.page, state.dock, state.sort.key, state.sort.dir, state.theme].join('|');
+  if (key === lastKey) return;
+  const now = performance.now(), forced = lastKey === '' || worlds.smart.t >= DAY_MIN;
+  if (!forced && state.running && now - lastHeavy < 180) return;
+  lastKey = key; lastHeavy = now;
+  if (state.page === 'live') {
+    renderKpis(); renderInspector(); if (state.mapMode) renderMapChargers();
+    if (state.dock === 'fleet') renderFleetTable(); else if (state.dock === 'log') renderLog(); else renderMsgs();
+  } else if (state.page === 'analytics') renderAnalytics();
+}
+function summaryRows() {
+  const W3 = RULES.map(k => worlds[k]), row = (label, f, better) => [label, ...W3.map(f), better];
+  return [
+    row('Availability (%)', w => +w.availability().toFixed(1), 'high'),
+    row('Queue waiting, whole fleet (min)', w => w.waitMin, 'low'),
+    row('Fewest robots working at once', w => w.minWorking, 'high'),
+    row('Robots that ran flat', w => w.flat, 'low'),
+    row('Charges started', w => w.charges(), ''),
+    row('Dock utilisation (%)', w => +w.utilization().toFixed(1), ''),
+    row('Health lost per 1,000 working h (%)', w => +w.healthLossPerKh().toFixed(3), 'low'),
+    row('Energy used by robots (kWh)', w => +w.usedKWh().toFixed(2), ''),
+    row('Energy drawn from grid (kWh)', w => +w.gridKWh().toFixed(2), ''),
+    row('Average grid power (W)', w => Math.round(w.avgGridW()), ''),
+    row('Energy per working hour (Wh)', w => Math.round(w.whPerWorkH()), 'low'),
+    row('Control messages', w => w.msgCtl, ''),
+    row('Telemetry messages (1 Hz)', w => w.msgTel, ''),
+    row('Robot-to-robot messages', w => w.msgV2V, ''),
+    row('AI engine decisions', w => w.aiDec, ''),
+  ];
+}
+/* Headline result: rule cards (availability + queue) and one sentence built from the day's own numbers. Presentation only. */
+function lineSwatch(k) {
+  return `<svg width="26" height="6" aria-hidden="true"><line x1="2" y1="3" x2="24" y2="3" stroke="var(${RULE_VAR[k]})" stroke-width="2.5" stroke-linecap="round"${RULE_DASH[k].length ? ` stroke-dasharray="${RULE_DASH[k].join(' ')}"` : ''}/></svg>`;
+}
+function renderResultHero() {
+  const av = RULES.map(k => +worlds[k].availability().toFixed(1)), q = RULES.map(k => worlds[k].waitMin);
+  const h = resultHero(av, q); $('dlgCards').innerHTML = h.cards; $('dlgHead').innerHTML = h.head;
+}
+/* Builds the rule cards and the headline from availability (av) and queue minutes (q), in RULES order. */
+function resultHero(av, q, keys = RULES) {
+  const top = Math.max(...av), bestIdx = av.indexOf(top), tie = av.filter(v => v === top).length > 1;
+  const cards = keys.map((k, i) => `<div class="res-card${!tie && i === bestIdx ? ' best' : ''}" style="--c:var(${RULE_VAR[k]})">
+      <div class="nm">${lineSwatch(k)}${POLICIES[k].name}${!tie && i === bestIdx ? '<span class="badge">Best</span>' : ''}</div>
+      <div class="big">${av[i].toFixed(1)}<small>%</small></div><div class="lbl2">Availability · share of robot time spent working</div>
+      <div class="q">Queue waiting <b>${fmtN(q[i])} min</b></div></div>`).join('');
+  const b = keys[bestIdx], s = 'baseline', iS = keys.indexOf(s);
+  let head;
+  if (tie) head = `The rules tied on availability (<b>${top.toFixed(1)}%</b>). Compare the details below.`;
+  else if (b === s) head = `On this day the <b>Simple rule</b> kept the most robots working (<b>${top.toFixed(1)}%</b>).`;
+  else {
+    const gain = (top - av[iS]).toFixed(1);
+    head = `The <b>${POLICIES[b].name}</b> kept <b>${gain} points</b> more of the fleet working than the Simple rule (${av[iS].toFixed(1)}% → ${top.toFixed(1)}%)` +
+      (q[bestIdx] < q[iS] ? ` and cut queue waiting from <b>${fmtN(q[iS])} min</b> to <b>${fmtN(q[bestIdx])} min</b>.` : '.');
+  }
+  return { cards, head };
+}
+function resultTable(rows, keys = RULES) {
+  return `<thead><tr><th>Measure</th>${keys.map(k => `<th class="r">${POLICIES[k].short}</th>`).join('')}</tr></thead><tbody>` +
+    rows.map(r => { const vals = r.slice(1, keys.length + 1), win = winners(vals, r[keys.length + 1]);
+      return `<tr><td>${r[0]}</td>${vals.map((v, i) => `<td class="r${win[i] ? ' win' : ''}">${v.toLocaleString('en-US')}</td>`).join('')}</tr>`; }).join('') + '</tbody>';
+}
+
+/* ======================= SAVED DAYS ======================= */
+/* Kept in this browser only (separate storage key, does not touch the fleet settings). */
+const SAVE_KEY = 'abuFleetTwinSaved';
+let saved = []; try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '[]'); if (!Array.isArray(saved)) saved = []; } catch (e) { saved = []; }
+let svSel = [], svView = null;
+function storeSaved() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)); } catch (e) { toast('Could not save in this browser.', false); } $('navSavedCount').textContent = saved.length; }
+function saveDay() {
+  const n = saved.length ? Math.max(...saved.map(d => d.n || 0)) + 1 : 1;
+  const name = $('dlgSaveName').value.trim() || `Day ${n}`;
+  saved.push({ n, name, savedAt: Date.now(), seed: state.seed, chargers: state.chargers + (state.c4 ? 1 : 0), robots: state.fleet.length, simT: Math.round(state.simT), rules: RULES.slice(), rows: summaryRows() });
+  storeSaved(); $('dlgSave').disabled = true; $('dlgSave').textContent = 'Saved ✓'; toast(`Saved as "${name}". Open "Saved days" to view or compare.`);
+}
+$('dlgSave').onclick = saveDay;
+const dayKeys = d => d.rules || ['baseline', 'smart', 'coop'];
+const dayAv = d => d.rows[0].slice(1, dayKeys(d).length + 1), dayQ = d => d.rows[1].slice(1, dayKeys(d).length + 1);
+function winnerOf(d) { const av = dayAv(d), top = Math.max(...av), w = dayKeys(d).filter((k, i) => av[i] === top); return w.length === 1 ? POLICIES[w[0]].short : 'Tie'; }
+function renderSaved() {
+  $('navSavedCount').textContent = saved.length;
+  svSel = svSel.filter(n => saved.some(d => d.n === n));
+  $('svTbl').innerHTML = saved.length ? `<thead><tr><th></th><th>Name</th><th>Saved</th><th>Settings</th><th class="r">Availability by policy</th><th>Best</th><th></th></tr></thead><tbody>` +
+    saved.map(d => `<tr><td><input type="checkbox" data-pick="${d.n}" ${svSel.includes(d.n) ? 'checked' : ''} aria-label="Select ${esc(d.name)}"></td>
+      <td><b>${esc(d.name)}</b></td><td class="muted">${new Date(d.savedAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+      <td>${d.chargers} dock${d.chargers > 1 ? 's' : ''} · ${d.robots} robots${d.simT < DAY_MIN ? ` · up to ${fmtClock(d.simT)}` : ''}</td>
+      <td class="r">${dayAv(d).map((v, i) => `${POLICIES[dayKeys(d)[i]].short} ${v.toFixed(1)}`).join(' · ')}</td><td>${winnerOf(d)}</td>
+      <td class="r"><button class="btn sm" data-view="${d.n}">View</button> <button class="btn sm ghost danger" data-del="${d.n}">Delete</button></td></tr>`).join('') + '</tbody>'
+    : '<tbody><tr><td class="empty">No saved days yet. When a day ends, press "Save this day" in the result window.</td></tr></tbody>';
+  $('svCompare').disabled = svSel.length !== 2;
+  $('svCompare').textContent = svSel.length === 2 ? 'Compare selected (2)' : `Compare selected (${svSel.length}/2)`;
+  renderSvDetail();
+}
+function renderSvDetail() {
+  const box = $('svDetail');
+  if (!svView) { box.hidden = true; return; }
+  box.hidden = false;
+  if (svView.type === 'day') {
+    const d = saved.find(x => x.n === svView.n); if (!d) { svView = null; box.hidden = true; return; }
+    const h = resultHero(dayAv(d), dayQ(d), dayKeys(d));
+    $('svDetailTitle').textContent = d.name; $('svDetailSub').textContent = `${d.chargers} docks · ${d.robots} robots · seed ${d.seed}`;
+    $('svDetailBody').innerHTML = `<div class="res-cards">${h.cards}</div><div class="res-head">${h.head}</div><table class="tbl">${resultTable(d.rows, dayKeys(d))}</table>`;
+  } else {
+    const [a, b] = svView.pair.map(n => saved.find(x => x.n === n)); if (!a || !b) { svView = null; box.hidden = true; return; }
+    $('svDetailTitle').textContent = `${a.name} → ${b.name}`;
+    $('svDetailSub').textContent = `${a.chargers} → ${b.chargers} docks · ${a.robots} → ${b.robots} robots · green = better in the second day`;
+    const fmt = v => v.toLocaleString('en-US');
+    const ka = dayKeys(a), kb = dayKeys(b), keys = ka.filter(k => kb.includes(k));
+    $('svDetailBody').innerHTML = `<table class="tbl"><thead><tr><th>Measure</th>${keys.map(k => `<th class="r">${lineSwatch(k)} ${POLICIES[k].short}</th>`).join('')}</tr></thead><tbody>` +
+      a.rows.map(ra => { const rb = b.rows.find(x => x[0] === ra[0]); if (!rb) return '';
+        const betterA = ra[ka.length + 1];
+        return `<tr><td>${ra[0]}</td>${keys.map(k => { const va = ra[ka.indexOf(k) + 1], vb = rb[kb.indexOf(k) + 1], d = +(vb - va).toFixed(3);
+          const cls = !betterA || d === 0 ? '' : (betterA === 'high' ? d > 0 : d < 0) ? 'good' : 'bad';
+          return `<td class="r cmpcell">${fmt(va)}<span class="arrow">→</span>${fmt(vb)} <span class="delta ${cls}">(${d > 0 ? '+' : ''}${fmt(d)})</span></td>`; }).join('')}</tr>`; }).join('') + '</tbody></table>';
+  }
+}
+$('svTbl').addEventListener('click', e => {
+  const pick = e.target.closest('[data-pick]'), view = e.target.closest('[data-view]'), del = e.target.closest('[data-del]');
+  if (pick) { const n = +pick.dataset.pick; svSel = pick.checked ? [...svSel.filter(x => x !== n), n].slice(-2) : svSel.filter(x => x !== n); renderSaved(); }
+  if (view) { svView = { type: 'day', n: +view.dataset.view }; renderSvDetail(); $('svDetail').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  if (del) { const n = +del.dataset.del; saved = saved.filter(d => d.n !== n); if (svView && (svView.n === n || (svView.pair || []).includes(n))) svView = null; storeSaved(); renderSaved(); }
+});
+$('svCompare').onclick = () => { if (svSel.length === 2) { svView = { type: 'cmp', pair: svSel.slice().sort((x, y) => x - y) }; renderSvDetail(); $('svDetail').scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
+$('navSavedCount').textContent = saved.length;
+function endOfDay() {
+  state.running = false; setPlay(); renderResultHero();
+  $('dlgSave').disabled = false; $('dlgSave').textContent = 'Save this day'; $('dlgSaveName').value = '';
+  $('dlgTable').innerHTML = `<thead><tr><th>Measure</th>${RULES.map(k => `<th class="r">${POLICIES[k].short}</th>`).join('')}</tr></thead><tbody>` +
+    summaryRows().slice(0, 11).map(r => { const vals = r.slice(1, RULES.length + 1), win = winners(vals, r[RULES.length + 1]);
+      return `<tr><td>${r[0]}</td>${vals.map((v, i) => `<td class="r${win[i] ? ' win' : ''}">${v.toLocaleString('en-US')}</td>`).join('')}</tr>`; }).join('') + '</tbody>';
+  $('dialog').classList.add('open'); $('dlgNew').focus();
+}
+
+/* ======================= EXCEL EXPORT ======================= */
+function exportExcel() {
+  if (!window.XLSX) { toast('The Excel library did not load. Check your internet connection and reload the page.', false); return; }
+  try {
+    const wb = XLSX.utils.book_new();
+    const lib = [['Model', 'Manufacturer', 'Type', 'Battery', 'Battery (Wh)', 'Runtime (datasheet)', 'Charge time (datasheet)', 'Charge cycles (datasheet)', 'Max speed',
+                  'Sim runtime (h)', 'Sim charge time (min)', 'Sim charge window (%)', 'Sim cycles', 'Sim note', 'Robots in fleet', 'Source']];
+    const counts = {}; for (const [, k] of state.fleet) counts[k] = (counts[k] || 0) + 1;
+    for (const [k, p] of Object.entries(PROFILES)) { const s = p.sim;
+      lib.push([p.model, p.maker, p.type, p.battery, p.batteryWh, p.runtime, p.charge, p.cycles, p.speed,
+                s ? +s.runtimeH.toFixed(3) : '', s ? s.chargeMin : '', s ? `${s.window[0]}-${s.window[1]}` : '', s ? s.cycles : '', p.simNote, counts[k] || 0, p.source]); }
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(lib), 'Robot library');
+    const day = [['Robot', 'Model', 'Policy', 'Battery now (%)', 'LF-300 pack (V)', 'Health (%)', 'State', 'Minutes working', 'Minutes in queue', 'Charges started', 'Ran flat', 'Energy used (kWh)']];
+    for (const key of RULES) for (const r of worlds[key].robots)
+      day.push([r.id, r.model, POLICIES[key].name, +r.soc.toFixed(1), r.lf ? +lfVolts(r.soc).toFixed(2) : '', +r.soh.toFixed(4), STATE_NAME[r.state], r.workMin, r.waitMin, r.charges, r.flats, +(r.eUsed / 1000).toFixed(6)]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(day), 'Fleet today');
+    const sum = [['Measure', ...RULES.map(k => POLICIES[k].name)], ...summaryRows().map(r => r.slice(0, RULES.length + 1)), [],
+      ['Simulated time', fmtClock(state.simT), ''], ['Hub docks', state.chargers, ''], ['C4 dock', state.c4 ? 'on' : 'off', ''], ['Robots', state.fleet.length, ''], ['Random seed (day)', state.seed, '']];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sum), 'Results');
+    const cols = [['Working', 'workHist'], ['In queue', 'qHist'], ['Stations busy', 'busyHist'], ['Grid power (W)', 'gridHist'], ['Grid energy (kWh)', 'gridCum']];
+    const tl = [['Time', ...cols.flatMap(([l]) => RULES.map(k => `${l} (${POLICIES[k].short})`))]];
+    for (let i = 0; i < worlds.smart.workHist.length; i++)
+      tl.push([fmtClock(i + 1), ...cols.flatMap(([, h]) => RULES.map(k => { const v = worlds[k][h][i]; return v === undefined ? '' : +(+v).toFixed(3); }))]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(tl), 'Timeline');
+    const st = [['ID', 'Place', 'x (px)', 'y (px)', 'Trip to hub (px)', 'Trip to C4 (px)']];
+    for (const p of STATIONS) st.push([p.id, p.name, NODES[p.node][0], NODES[p.node][1], Math.round(DIST[p.node].S), Math.round(DIST[p.node].C4)]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(st), 'Stations');
+    XLSX.writeFile(wb, `abu-fleet-twin_${fmtClock(state.simT).replace(':', '')}.xlsx`);
+    toast('Excel file downloaded: library, fleet, results, timeline and stations.');
+  } catch (e) { toast('Your browser blocked the download here. Open the published site to export.', false); }
+}
+
+/* ======================= LOOP ======================= */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (state.running) {
+    state.simT += dt * state.speed;
+    while (worlds.smart.t < Math.min(Math.floor(state.simT), DAY_MIN)) for (const k of RULES) worlds[k].step();
+    if (state.simT >= DAY_MIN) { state.simT = DAY_MIN; render(1); endOfDay(); }
+  }
+  render(state.running ? state.simT - Math.floor(state.simT) : 1);
+  if (state.mapMode) { const w = worlds[state.view]; $('mmWorkN').textContent = w.robots.filter(r => r.state === 'working').length; $('mmWorkT').textContent = w.robots.length; }
+  updateTip();
+  requestAnimationFrame(frame);
+}
+window.addEventListener('resize', () => { lastKey = ''; });
+(function buildStations() {
+  const rows = [['C1–C3', 'Charging hub, robot room', 'Charger + waiting', ...NODES.S], ['C4', 'North courtyard junction (proposed)', 'Charger, top-ups only', ...NODES.C4]];
+  for (const p of STATIONS) rows.push([p.id, p.name, 'Task station', ...NODES[p.node]]);
+  const tripHub = id => id === 'C1–C3' ? 0 : Math.round(DIST[(STATIONS.find(x => x.id === id) || { node: 'C4' }).node].S);
+  const tripC4 = id => id === 'C4' ? 0 : Math.round(DIST[id === 'C1–C3' ? 'S' : STATIONS.find(x => x.id === id).node].C4);
+  $('stTbl').innerHTML = '<thead><tr><th>ID</th><th>Place</th><th>Type</th><th class="r">x</th><th class="r">y</th><th class="r">Trip to hub</th><th class="r">Trip to C4</th></tr></thead><tbody>' +
+    rows.map(r => `<tr><td><b>${r[0]}</b></td><td>${esc(r[1])}</td><td class="muted">${r[2]}</td><td class="r">${r[3]}</td><td class="r">${r[4]}</td><td class="r">${tripHub(r[0])} px</td><td class="r">${tripC4(r[0])} px</td></tr>`).join('') + '</tbody>';
+})();
+applyTheme(); buildKpis(); reset();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
