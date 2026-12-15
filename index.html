@@ -453,7 +453,7 @@
     <button class="nav-btn" id="newDay" title="Start a new random day (new starting batteries and work)"><svg class="i"><use href="#i-dice"/></svg>New random day</button>
     <div class="side-foot">
       <button class="btn ghost" id="themeBtn" style="justify-content:flex-start"><svg class="i"><use href="#i-sun"/></svg><span>Light theme</span></button>
-      <small>Group 9 · Ankara Bilim University<br>Graduation project · v1.2</small>
+      <small>Group 9 · Ankara Bilim University<br>Graduation project · v1.3</small>
     </div>
   </aside>
 
@@ -695,7 +695,7 @@
         <div class="card"><b>Battery drain</b><p>Each robot drains at the rate of its datasheet runtime, with a fixed workload factor between −25% and +25% so robots are not identical.</p></div>
         <div class="card"><b>Charging</b><p>Charge speed comes from the datasheet charge time. Above 80% charging slows to half speed, like real lithium batteries.</p></div>
         <div class="card"><b>Travel and waiting</b><p>Robots drive the lower-floor line network between task stations S1–S8 at 240 px per minute (about 0.4 m/s if 1 px ≈ 0.1 m) and use energy on the way. Waiting uses 5% of working power. A robot that reaches 0% "runs flat" and is carried to the hub.</p></div>
-        <div class="card"><b>Battery health</b><p>One full cycle costs 20% health divided by the cycle life. Running below 20% wears 50% more; charging above 90% adds 30%. Compared per 1,000 working hours so a rule that keeps robots working longer is not penalised.</p></div>
+        <div class="card"><b>Battery health</b><p>Wear depends on how deep and how full each cycle is, like real lithium batteries. A cycle of depth D costs D<sup>1.5</sup> of a full cycle, so 30–80% cycles wear much less than 20–100% ones. Cycles that start above 80% cost more, up to double at 100% (high-voltage stress). Running below 20% adds 20%. A full 100→0% cycle costs 40% ÷ cycle life. Compared per 1,000 working hours. Exponent and factors are assumptions until fitted to NASA PCoE / CALCE data.</p></div>
         <div class="card"><b>Messages</b><p>Telemetry is sent at 1 Hz per robot (SRS FR-05). Control messages are the go-charge, start-charging and back-to-work commands. Robot-to-robot messages are the cooperative rule's booking broadcasts.</p></div>
         <div class="card"><b>LF-300 voltage</b><p>Battery % maps to pack voltage: 100% = 12.6 V, plateau 11.5–12.0 V, 0% = 11.4 V (the Antalya team's recharge point, 3.80 V per cell). The 20 min campus runtime and 30 min charge are estimates until measured.</p></div>
         <div class="card"><b>Electricity</b><p>Energy used = battery percentage spent × battery capacity (Wh) from the datasheet. Grid energy = energy charged ÷ 90% charger efficiency (assumption). Average power and Wh per working hour are shown live, before the day ends.</p></div>
@@ -766,6 +766,7 @@ const POLICIES = {
 };
 const RULES = ['baseline', 'smart', 'coop', 'ai'];
 const CHARGE_EFF = 0.9; /* grid-to-battery charging efficiency (assumption) */
+const WEAR_K = 1.5;
 const DAY_MIN = 16 * 60, START_H = 7, SPEED_UNITS = 240, WORKLOAD_SPREAD = 0.25, TAPER_ABOVE = 80, TAPER = 0.5, FLOOR = 8, MAX_HUB = 3;
 
 /* ======================= LOWER FLOOR (Maltepe kroki, px) ======================= */
@@ -822,15 +823,23 @@ class World {
       return { id, key, model: p.model, lf: key === 'lf300', runtimeMin: s.runtimeH * 60, wh: p.batteryWh || 0, drain: 100 / (s.runtimeH * 60) * load, rate: (s.window[1] - s.window[0]) / s.chargeMin,
                cycles: s.cycles, soc: 85 + this.rand() * 15, soh: 100, state: 'working', node, path: [], dest: 'S',
                dwell: Math.floor(this.rand() * 4), pos: NODES[node].slice(), prev: NODES[node].slice(), trace: null, pad: -1,
-               workMin: 0, waitMin: 0, charges: 0, flats: 0, telSoc: null, telState: null, socHist: [], resv: null, eUsed: 0, eChg: 0 };
+               workMin: 0, waitMin: 0, charges: 0, flats: 0, telSoc: null, telState: null, socHist: [], resv: null, eUsed: 0, eChg: 0, cycTop: 0 };
     });
+    for (const r of this.robots) r.cycTop = r.soc;
   }
   padName(i) { return this.padNodes[i] === 'C4' ? 'C4' : 'C' + (i + 1); }
   note(text) { this.log.unshift({ t: this.t, text }); if (this.log.length > 120) this.log.pop(); }
+  /* Battery wear (assumption until fitted to NASA PCoE / CALCE data):
+     - Depth of discharge: a cycle of depth D costs (D ^ WEAR_K) of a full cycle, so shallow cycles wear less per % used.
+       Counted continuously from the level the robot left the charger at (cycTop).
+     - Top-of-charge stress: cycles that start above 80% cost more, up to x2 at 100% (high voltage stress).
+     - Running below 20% costs 20% more. A full 100% -> 0% cycle costs 20% health / cycle life x2. */
   wear(r, d, charging) {
-    const per = 20 / r.cycles / 100;
-    if (charging) { if (r.soc > 90) r.soh -= d * per * 0.3; return; }
-    r.soh -= d * per * (r.soc < 20 ? 1.5 : 1);
+    if (charging) return;
+    if (r.soc + d > r.cycTop) r.cycTop = r.soc + d;
+    const after = Math.max(0, (r.cycTop - r.soc) / 100), before = Math.max(0, after - d / 100);
+    const top = 1 + Math.max(0, r.cycTop - 80) / 20;
+    r.soh -= 20 / r.cycles * (after ** WEAR_K - before ** WEAR_K) * top * (r.soc < 20 ? 1.2 : 1);
   }
   moveAlong(r, dist) {
     r.trace = [r.pos.slice()];
@@ -984,7 +993,7 @@ class World {
         if (r.soc >= target) {
           const node = this.padNodes[r.pad];
           this.pads[r.pad] = null; r.pad = -1; r.state = 'working'; r.node = node; r.pos = NODES[node].slice(); r.path = []; r.dwell = 0;
-          this.releaseResv(r); this.msgCtl++; this.note(`${r.id} reached ${Math.round(r.soc)}%, back to work`);
+          r.cycTop = r.soc; this.releaseResv(r); this.msgCtl++; this.note(`${r.id} reached ${Math.round(r.soc)}%, back to work`);
         }
       }
       /* A robot that empties its battery stops: an operator carries it to the hub queue. */
