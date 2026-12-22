@@ -179,6 +179,23 @@
   .m-bld { fill: var(--map-bld); stroke: var(--map-bld-line); }
   .m-label { fill: var(--map-label); font: 600 12.5px 'Inter', sans-serif; }
   .m-sublabel { fill: var(--text-3); font: 500 10.5px 'Inter', sans-serif; }
+  .m-wall { fill: var(--map-label); opacity: .8; }
+  svg.plan .m-floor { stroke: none; } svg.plan .m-room { stroke: none; }
+  svg.plan .k-class { fill: color-mix(in srgb, var(--accent) 13%, var(--map-bg)); } svg.plan .k-lab { fill: color-mix(in srgb, var(--coop) 15%, var(--map-bg)); }
+  svg.plan .k-library { fill: color-mix(in srgb, var(--working) 13%, var(--map-bg)); } svg.plan .k-hall { fill: color-mix(in srgb, var(--queue) 13%, var(--map-bg)); }
+  svg.plan .m-label { font-size: 12.5px; } svg.plan .m-label.big { font-size: 16px; } svg.plan .m-sublabel { font-size: 12.5px; } svg.plan .m-sttext { font-size: 14px; } svg.plan .m-hubtext { font-size: 14px; }
+  svg.plan .m-padno { font-size: 13px; } svg.plan .m-roadline { opacity: .7; }
+  svg.crowd .m-rid { display: none; } svg.crowd g.sel .m-rid, svg.crowd g:hover > .m-rid { display: inline; } svg.crowd .m-trail { opacity: .16; }
+  .flsel { height: 28px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--border-2); background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; }
+  .floors b { margin-left: 7px; font-weight: 600; opacity: .75; font-variant-numeric: tabular-nums; } .floors[hidden], .mini[hidden] { display: none; }
+  .floors button.jam b { color: var(--danger); opacity: 1; }
+  .mini { position: absolute; left: 12px; bottom: 12px; width: 190px; padding: 7px 9px; border-radius: 10px; border: 1px solid var(--border-2); background: color-mix(in srgb, var(--surface) 94%, transparent); color: var(--text); font: inherit; text-align: left; cursor: pointer; z-index: 3; }
+  .mini:hover { border-color: var(--accent); } .mini span { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; } .mini small { color: var(--text-3); font-size: 11.5px; }
+  .mapbox .mini svg { position: static; width: 100%; height: 80px; display: block; margin-top: 4px; } .m-minivoid { fill: var(--map-bg); }
+  .mini.jam { border-color: var(--danger); } .mini.jam small { color: var(--danger); font-weight: 600; }
+  .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13px; } .bulk label { display: inline-flex; align-items: center; gap: 7px; }
+  .bulk input { width: 64px; height: 28px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--border-2); background: var(--surface); color: var(--text); font: inherit; }
+  @media (min-width: 1101px) { .kpi3.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   svg.nolabels .m-label, svg.nolabels .m-sublabel { display: none; }
   .m-hub { fill: var(--map-hub); stroke: color-mix(in srgb, var(--charging) 45%, transparent); }
   .m-hubtext { fill: var(--charging); font: 600 11.5px 'Inter', sans-serif; }
@@ -453,7 +470,7 @@
     <button class="nav-btn" id="newDay" title="Start a new random day (new starting batteries and work)"><svg class="i"><use href="#i-dice"/></svg>New random day</button>
     <div class="side-foot">
       <button class="btn ghost" id="themeBtn" style="justify-content:flex-start"><svg class="i"><use href="#i-sun"/></svg><span>Light theme</span></button>
-      <small>Group 9 · Ankara Bilim University<br>Graduation project · v1.3</small>
+      <small>Group 9 · Ankara Bilim University<br>Graduation project · v1.4</small>
     </div>
   </aside>
 
@@ -478,7 +495,7 @@
         <div class="stepper" aria-label="Hub docks">Hub docks
           <button id="chMinus" aria-label="Remove a hub dock">−</button><b id="chCount">3</b><button id="chPlus" aria-label="Add a hub dock">+</button>
         </div>
-        <label class="st-dock" title="Extra dock at the north courtyard junction"><input type="checkbox" id="c4" checked>C4 dock</label>
+        <label class="st-dock" title="One extra dock per floor, away from the hub (C4, and C8 on the upper floor)"><input type="checkbox" id="c4" checked>Top-up dock</label>
         <div class="clockbox">
           <div class="daybar"><span id="dayLabel">Day 0%</span><div class="track"><div class="fill" id="dayFill"></div></div></div>
           <div class="clock" id="clock">07:00</div>
@@ -494,7 +511,8 @@
       <div class="live-grid">
         <section class="card" aria-label="Campus map">
           <div class="card-h">
-            <h2>Lower floor</h2><span class="sub" id="mapSub">Smart rule</span>
+            <h2 id="mapTitle">Entrance floor</h2><span class="sub" id="mapSub">Smart rule</span>
+            <div class="seg floors" role="group" aria-label="Floor shown" id="floors"></div>
             <div class="right">
               <div class="legend">
                 <span><i class="dot" style="background:var(--working)"></i>Working</span>
@@ -503,6 +521,7 @@
                 <span><i class="dot" style="background:var(--charging)"></i>Charging</span>
                 <span><i class="dot" style="background:var(--tocharge);outline:2px solid var(--map-bg)"></i>Task station</span>
               </div>
+              <select id="mapSel" class="flsel" aria-label="Map"><option value="plans">Real plans (2 floors)</option><option value="kroki">First kroki</option></select>
               <label class="toggle"><input type="checkbox" id="lyTrails" checked>Trails</label>
               <label class="toggle"><input type="checkbox" id="lyLabels" checked>Rooms</label>
               <label class="toggle"><input type="checkbox" id="lyIds" checked>IDs</label>
@@ -511,8 +530,9 @@
             </div>
           </div>
           <div class="mapbox">
-            <svg id="map" viewBox="0 0 1000 660" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Lower-floor map with robots, task stations and charging docks"></svg>
-            <div class="maphint">Maltepe lower-floor kroki · distances in px until the final drawing · click a robot for details</div>
+            <svg id="map" viewBox="0 0 1000 660" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Floor map with robots, task stations and charging docks"></svg>
+            <div class="maphint" id="maphint"></div>
+            <button class="mini" id="mini" type="button"><span><b id="miniName"></b><small id="miniInfo"></small></span><svg id="miniSvg" viewBox="-5 10 1395 645" aria-hidden="true"></svg></button>
             <div class="tip" id="tip" role="tooltip"></div>
             <div class="mm-chargers" id="mmChargers" aria-label="Charging stations"></div>
           </div>
@@ -566,8 +586,15 @@
     <!-- ================= FLEET ================= -->
     <main class="page" id="page-fleet" hidden>
       <section class="card">
-        <div class="card-h"><h2>Your fleet</h2><span class="sub"><span id="fleetCount">10</span> of 20 robots · changing the fleet starts a new day</span></div>
-        <div class="tblwrap" style="max-height:none"><table class="tbl" id="manageTbl"></table></div>
+        <div class="card-h"><h2>Your fleet</h2><span class="sub"><span id="fleetCount">10</span> of 100 robots · changing the fleet starts a new day</span></div>
+        <div class="bulk">
+          <label>Add <input id="bulkN" type="number" min="1" max="100" value="10"></label>
+          <label>× <select id="bulkModel" class="flsel"></select></label>
+          <label>on <select id="bulkFloor" class="flsel"><option value="both">both floors, shared</option><option value="0">Entrance floor</option><option value="1">Upper floor</option></select></label>
+          <button class="btn primary sm" id="bulkAdd" type="button">Add robots</button>
+          <button class="btn sm" id="bulkReset" type="button">Reset to 8 robots</button>
+        </div>
+        <div class="tblwrap" style="max-height:460px"><table class="tbl" id="manageTbl"></table></div>
       </section>
       <section class="card">
         <div class="card-h"><h2>Robot library</h2><span class="sub">MiR250, OTTO and TurtleBot3 from public datasheets · LF-300 measured by the Antalya MTAL team · names link to the source</span></div>
@@ -605,16 +632,12 @@
 
     <main class="page" id="page-stations" hidden>
       <section class="card">
-        <div class="card-h"><h2>Charging station placement</h2><span class="sub">Hub C1–C3 in the robot room · proposed C4 at the north courtyard junction</span></div>
-        <div class="kpi3">
-          <div><b>884 → 464 px</b><small>Longest trip to a charger, without → with C4 (−48%)</small></div>
-          <div><b>520 → 269 px</b><small>Average trip from a task station to its nearest charger</small></div>
-          <div><b>247 → 50 min</b><small>Queue waiting per day, smart rule, 4 MiR250 + 4 LF-300, without → with C4 (5-day average)</small></div>
-        </div>
-        <p class="pnote">We computed the shortest paths on the whole line network (2,559 px, 19 junctions) and picked the junction that makes the longest trip to the nearest charger shortest, with C1–C3 fixed. C4 is for short top-ups, with no waiting area, so it does not block the junction. Turn it on and off with the C4 dock switch in the top bar.</p>
+        <div class="card-h"><h2>Charging station placement</h2><span class="sub">Each floor has a hub with 3 docks and one top-up dock · positions are proposals until the team confirms them</span></div>
+        <div class="kpi3 k4" id="stCards"></div>
+        <p class="pnote">Trips are shortest paths along the corridors. The top-up dock is for short charges close to the far stations. Turn it on and off with the Top-up dock switch in the top bar.</p>
       </section>
       <section class="card">
-        <div class="card-h"><h2>Points on the map</h2><span class="sub">Kroki units (px) until Öykü's final drawing gives the scale in metres</span></div>
+        <div class="card-h"><h2>Points on the map</h2><span class="sub">Real plans: metres from the bottom-left corner of the drawing, same origin on both floors</span></div>
         <div class="tblwrap" style="max-height:none"><table class="tbl" id="stTbl"></table></div>
       </section>
     </main>
@@ -624,7 +647,7 @@
         <div class="card-h"><h2>What is new</h2><span class="sub">Since the last meeting · details in SRS draft 0.2</span></div>
         <div class="plan-new">
           <div><b>New robot class: LF-300</b>Measured data from the Antalya MTAL line-follower robots: 3S 300 mAh LiPo, 12.6 V full, recharge at 11.4 V, 6–8 runs of 10–12 s per charge, 0.4 A charging.</div>
-          <div><b>Real map and stations</b>The Maltepe lower-floor kroki with no-go zones Z1–Z5, task stations S1–S8, charging hub C1–C3 and the proposed C4.</div>
+          <div><b>Two real floors</b>The entrance floor (2. bodrum) and the upper floor (1. bodrum), to scale from the building plans: stations S1–S16, docks C1–C8, no-go zones, up to 100 robots.</div>
           <div><b>Four charging policies</b>Simple, Smart, Cooperative (dock booking between robots) and the AI engine preview, all on the same day.</div>
           <div><b>Fleet control system</b>E-stop, robot modes, one robot per junction or single-lane segment, and a safety check on every command (SRS 3.10).</div>
         </div>
@@ -684,7 +707,7 @@
           <div class="params"><span>Unit <b>minutes left</b></span><span>Charge to <b>80% (65% if urgent queue)</b></span><span>Queue <b>fewest minutes first</b></span><span>Top-up <b>&lt;50%</b></span></div>
           <ol>
             <li>Sends a robot when its minutes left only just cover the trip to the nearest dock plus a margin.</li>
-            <li>Picks the dock: C4 when it is free and closer, or when the hub is full.</li>
+            <li>Picks the dock: the floor's top-up dock when it is free and closer, or when the hub is full.</li>
             <li>Fills free docks with the robot that will run out soonest, while 60% of the fleet keeps working.</li>
             <li>Charge target adapts: 80%, or 65% when a robot in the queue is about to run out.</li>
           </ol>
@@ -694,7 +717,7 @@
       <div class="notes">
         <div class="card"><b>Battery drain</b><p>Each robot drains at the rate of its datasheet runtime, with a fixed workload factor between −25% and +25% so robots are not identical.</p></div>
         <div class="card"><b>Charging</b><p>Charge speed comes from the datasheet charge time. Above 80% charging slows to half speed, like real lithium batteries.</p></div>
-        <div class="card"><b>Travel and waiting</b><p>Robots drive the lower-floor line network between task stations S1–S8 at 240 px per minute (about 0.4 m/s if 1 px ≈ 0.1 m) and use energy on the way. Waiting uses 5% of working power. A robot that reaches 0% "runs flat" and is carried to the hub.</p></div>
+        <div class="card"><b>Travel and waiting</b><p>Robots drive the corridors between the task stations of their own floor at an average 1 m/s on the real plans (240 px per minute on the first kroki) and use energy on the way. Waiting uses 5% of working power. A robot that reaches 0% "runs flat" and is carried to the hub.</p></div>
         <div class="card"><b>Battery health</b><p>Wear depends on how deep and how full each cycle is, like real lithium batteries. A cycle of depth D costs D<sup>1.5</sup> of a full cycle, so 30–80% cycles wear much less than 20–100% ones. Cycles that start above 80% cost more, up to double at 100% (high-voltage stress). Running below 20% adds 20%. A full 100→0% cycle costs 40% ÷ cycle life. Compared per 1,000 working hours. Exponent and factors are assumptions until fitted to NASA PCoE / CALCE data.</p></div>
         <div class="card"><b>Messages</b><p>Telemetry is sent at 1 Hz per robot (SRS FR-05). Control messages are the go-charge, start-charging and back-to-work commands. Robot-to-robot messages are the cooperative rule's booking broadcasts.</p></div>
         <div class="card"><b>LF-300 voltage</b><p>Battery % maps to pack voltage: 100% = 12.6 V, plateau 11.5–12.0 V, 0% = 11.4 V (the Antalya team's recharge point, 3.80 V per cell). The 20 min campus runtime and 30 min charge are estimates until measured.</p></div>
@@ -725,6 +748,7 @@
 <div class="ptip" id="ptip" role="tooltip"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="map-data.js"></script>
 <script>
 /* ======================= ROBOT LIBRARY ======================= */
 const PROFILES = {
@@ -746,8 +770,9 @@ const PROFILES = {
     source: 'https://liusanchuan.github.io/changelog',
     sim: { runtimeH: 2.5, chargeMin: 150, window: [0, 100], cycles: 500 }, simNote: '500 cycles assumed' },
 };
-const DEFAULT_FLEET = [['M1','mir250'],['M2','mir250'],['M3','mir250'],['M4','mir250'],['L1','lf300'],['L2','lf300'],['L3','lf300'],['L4','lf300']];
-const MAX_ROBOTS = 16;
+/* [id, model, floor]: floor 0 = entrance floor, 1 = upper floor. On the one-floor kroki the floor is ignored. */
+const DEFAULT_FLEET = [['M1','mir250',0],['M2','mir250',0],['M3','mir250',1],['M4','mir250',1],['L1','lf300',0],['L2','lf300',0],['L3','lf300',1],['L4','lf300',1]];
+const MAX_ROBOTS = 100;
 /* LF-300 pack voltage from battery % (measured shape: fast drop above 12 V, long 11–12 V plateau, fast fall to 11.4 V) */
 function lfVolts(soc) {
   const pts = [[0, 11.4], [15, 11.55], [85, 12.0], [100, 12.6]];
@@ -767,38 +792,82 @@ const POLICIES = {
 const RULES = ['baseline', 'smart', 'coop', 'ai'];
 const CHARGE_EFF = 0.9; /* grid-to-battery charging efficiency (assumption) */
 const WEAR_K = 1.5;
-const DAY_MIN = 16 * 60, START_H = 7, SPEED_UNITS = 240, WORKLOAD_SPREAD = 0.25, TAPER_ABOVE = 80, TAPER = 0.5, FLOOR = 8, MAX_HUB = 3;
+const DAY_MIN = 16 * 60, START_H = 7, WORKLOAD_SPREAD = 0.25, TAPER_ABOVE = 80, TAPER = 0.5, FLOOR = 8, MAX_HUB = 3;
 
-/* ======================= LOWER FLOOR (Maltepe kroki, px) ======================= */
-/* S = charging hub in the robot room. Task stations S1–S8 sit on named junctions. */
-const NODES = {
+/* ======================= MAPS ======================= */
+/* Two maps: "plans" = the two real floors from map-data.js (metres), "kroki" = the first one-floor sketch (px).
+   loadMap() fills the shared tables below. Every node key is unique; NODE_FLOOR says which floor it is on.
+   Robots stay on their own floor: there is no elevator in the simulation yet, so each floor has its own docks. */
+const KROKI = {
+  nodes: {
   ENT:[810,255], NE1:[795,385], NE2:[795,440], LAB:[640,440], CLS:[500,440], CJ:[505,425], SW:[298,440], HUBJ:[215,485],
   LIB:[110,485], L247:[192,365], S:[255,584], OFF:[298,280], NW:[298,100], SA:[460,100], WC:[627,100], C4:[627,200], CE:[700,240], CM:[540,250], CS:[470,330]
-};
-const EDGES = [['ENT','NE1'],['NE1','NE2'],['NE2','LAB'],['LAB','CLS'],['CLS','SW'],['SW','HUBJ'],['HUBJ','LIB'],['HUBJ','L247'],['HUBJ','S'],
-  ['SW','OFF'],['OFF','NW'],['NW','SA'],['SA','WC'],['WC','C4'],['C4','CE'],['CE','ENT'],['CE','CM'],['C4','CM'],['CM','CS'],['CS','CJ'],['CJ','CLS']];
-const STATIONS = [
+},
+  edges: [['ENT','NE1'],['NE1','NE2'],['NE2','LAB'],['LAB','CLS'],['CLS','SW'],['SW','HUBJ'],['HUBJ','LIB'],['HUBJ','L247'],['HUBJ','S'],
+  ['SW','OFF'],['OFF','NW'],['NW','SA'],['SA','WC'],['WC','C4'],['C4','CE'],['CE','ENT'],['CE','CM'],['C4','CM'],['CM','CS'],['CS','CJ'],['CJ','CLS']],
+  stations: [
   { id: 'S1', node: 'ENT', name: 'Entrance hall' }, { id: 'S2', node: 'LAB', name: 'Labs (glass wall)' },
   { id: 'S3', node: 'SA', name: 'Classrooms · student affairs' }, { id: 'S4', node: 'OFF', name: 'Offices · classrooms' },
   { id: 'S5', node: 'L247', name: '24/7 Library' }, { id: 'S6', node: 'LIB', name: 'Library, south wing' },
   { id: 'S7', node: 'CLS', name: 'Classrooms (east)' }, { id: 'S8', node: 'WC', name: 'Labs · restrooms' },
-];
-const ADJ = {}; for (const k in NODES) ADJ[k] = [];
-for (const [a, b] of EDGES) { const d = Math.hypot(NODES[a][0] - NODES[b][0], NODES[a][1] - NODES[b][1]); ADJ[a].push([b, d]); ADJ[b].push([a, d]); }
-const DIST = {}, PREV = {};
-for (const s in NODES) {
-  const D = { [s]: 0 }, P = { [s]: null }, done = new Set();
-  for (;;) {
-    let u = null; for (const k in D) if (!done.has(k) && (u === null || D[k] < D[u])) u = k;
-    if (u === null) break; done.add(u);
-    for (const [v, w] of ADJ[u]) if (D[u] + w < (D[v] ?? Infinity)) { D[v] = D[u] + w; P[v] = u; }
+],
+};
+const PLANS = window.CAMPUS_PLANS || null;
+const PX_M = 10;                                   /* drawing units per metre on the real plans */
+let MAP, NODES, EDGES, STATIONS, NODE_FLOOR, ADJ, DIST, PREV, SPEED_UNITS;
+const mx = x => x * PX_M, my = y => (PLANS.height - y) * PX_M;          /* metres (y up) -> drawing (y down) */
+function loadMap(key) {
+  if (key !== 'kroki' && !PLANS) key = 'kroki';
+  NODES = {}; EDGES = []; STATIONS = []; NODE_FLOOR = {};
+  if (key === 'kroki') {
+    Object.assign(NODES, KROKI.nodes); EDGES = KROKI.edges; STATIONS = KROKI.stations.map(s => ({ ...s, floor: 0 }));
+    for (const n in NODES) NODE_FLOOR[n] = 0;
+    SPEED_UNITS = 240;
+    MAP = { key, unit: 'px', view: '0 0 1000 660', floors: [{ name: 'Lower floor', short: 'Lower floor', sub: 'kroki', hub: 'S', top: 'C4', topPos: [627, 200], topQ: [1, 0], topQ0: [26, 6],
+      pads: [0, 1, 2].map(i => [212 + i * 44, 574]), padNames: ['C1', 'C2', 'C3', 'C4'], queue: [[250, 546], [215, 485], [298, 440], [500, 440]] }] };
+  } else {
+    MAP = { key: 'plans', unit: 'm', view: '-14 8 1404 652', floors: PLANS.floors.map((f, i) => {
+      const k = n => i + ':' + n;
+      for (const n in f.nodes) { NODES[k(n)] = [mx(f.nodes[n][0]), my(f.nodes[n][1])]; NODE_FLOOR[k(n)] = i; }
+      for (const [a, b] of f.edges) EDGES.push([k(a), k(b)]);
+      for (const st of f.stations) STATIONS.push({ id: st.id, name: st.name, node: k(st.node), floor: i });
+      return { name: f.name, short: f.short, sub: `${f.tr} · ${f.sub}`, data: f, hub: k(f.hub.node), top: k(f.top.node), topPos: [mx(f.top.pad[0]), my(f.top.pad[1])], topQ: f.top.q, topQ0: null,
+        pads: f.hub.pads.map(p => [mx(p[0]), my(p[1])]), padNames: [...f.hub.names, f.top.name], queue: f.hub.queue.map(p => [mx(p[0]), my(p[1])]) };
+    }) };
+    SPEED_UNITS = 60 * PX_M;                       /* 60 m per minute = 1 m/s average indoors (assumption; MiR250 top speed is 2 m/s) */
   }
-  DIST[s] = D; PREV[s] = P;
+  ADJ = {}; for (const k in NODES) ADJ[k] = [];
+  for (const [a, b] of EDGES) { const d = Math.hypot(NODES[a][0] - NODES[b][0], NODES[a][1] - NODES[b][1]); ADJ[a].push([b, d]); ADJ[b].push([a, d]); }
+  DIST = {}; PREV = {};
+  for (const s in NODES) {
+    const D = { [s]: 0 }, P = { [s]: null }, done = new Set();
+    for (;;) {
+      let u = null; for (const k in D) if (!done.has(k) && (u === null || D[k] < D[u])) u = k;
+      if (u === null) break; done.add(u);
+      for (const [v, w] of ADJ[u]) if (D[u] + w < (D[v] ?? Infinity)) { D[v] = D[u] + w; P[v] = u; }
+    }
+    DIST[s] = D; PREV[s] = P;
+  }
 }
 /* Shortest path on the line network (kept the old name so the rest of the code is unchanged). */
 function bfs(from, to) { const path = []; let n = to; while (n && n !== from) { path.unshift(n); n = PREV[from][n]; } return path; }
-function hubPadPos(i) { return [212 + i * 44, 574]; }
-const C4_POS = [627, 200];
+const mapDist = d => MAP.unit === 'm' ? d / PX_M : d;
+
+/* Free-point check for the editor and the AI chat (real plans only). x, y in metres, floor 0 or 1.
+   isFree(0, 60, 26) -> { ok: true, reason: '', room: '' }. margin = half the robot width + a little space, in metres. */
+function inPoly(p, x, y) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [ax, ay] = p[i], [bx, by] = p[j]; if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) c = !c; } return c; }
+function polyDist(p, x, y) { let m = Infinity; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [ax, ay] = p[j], dx = p[i][0] - ax, dy = p[i][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(ax + dx * t - x, ay + dy * t - y)); } return m; }
+const pairs = a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; };
+function isFree(floor, x, y, margin = 0.35) {
+  const f = PLANS && PLANS.floors[floor]; if (!f) return { ok: false, reason: 'No such floor', room: '' };
+  if (!f._walls) { f._walls = f.walls.map(pairs); f._rooms = f.rooms.map(r => ({ name: r.name, poly: pairs(r.poly) })); }
+  const room = (f._rooms.find(r => inPoly(r.poly, x, y)) || { name: '' }).name;
+  if (!inPoly(f.outline, x, y)) return { ok: false, reason: 'Outside the building', room: '' };
+  for (const z of f.nogo) if (inPoly(z.poly, x, y) || polyDist(z.poly, x, y) < margin) return { ok: false, reason: `No-go zone ${z.id} (${z.name.toLowerCase()})`, room };
+  let depth = 0; for (const w of f._walls) { if (polyDist(w, x, y) < margin) return { ok: false, reason: 'Too close to a wall', room }; if (inPoly(w, x, y)) depth++; }
+  return depth % 2 ? { ok: false, reason: 'Inside a wall', room } : { ok: true, reason: '', room };
+}
+loadMap('plans');
 
 /* ======================= SIMULATION ENGINE ======================= */
 function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -807,7 +876,8 @@ const clk = t => String(START_H + Math.floor(Math.min(t, DAY_MIN) / 60)).padStar
 class World {
   constructor(policyKey, seed, chargers, c4, fleet) {
     this.key = policyKey; this.pol = POLICIES[policyKey]; this.rand = rng(seed); this.hub = chargers;
-    this.padNodes = [...new Array(chargers).fill('S'), ...(c4 ? ['C4'] : [])];
+    this.docks = MAP.floors.flatMap((F, f) => [...F.pads.slice(0, chargers).map((pos, i) => ({ f, node: F.hub, pos, name: F.padNames[i], top: false })), ...(c4 ? [{ f, node: F.top, pos: F.topPos, name: F.padNames[3], top: true }] : [])]);
+    this.padNodes = this.docks.map(d => d.node);
     this.chargers = this.padNodes.length;
     this.t = 0; this.queue = []; this.pads = new Array(this.chargers).fill(null); this.claim = new Array(this.chargers).fill(null);
     this.log = []; this.workHist = [];
@@ -815,19 +885,20 @@ class World {
     this.msgTel = 0; this.msgCtl = 0; this.msgV2V = 0; this.swaps = 0; this.flat = 0; this.aiDec = 0;
     this.res = Array.from({ length: this.chargers }, () => []);       /* dock reservations (cooperative rule) */
     this.eUsed = 0; this.eGrid = 0; this.useHist = []; this.gridHist = []; this.gridCum = []; /* energy, Wh */
-    const startNodes = Object.keys(NODES).filter(n => n !== 'S');
-    this.robots = fleet.map(([id, key]) => {
+    const startNodes = MAP.floors.map((F, f) => Object.keys(NODES).filter(n => NODE_FLOOR[n] === f && n !== F.hub));
+    this.robots = fleet.map(([id, key, fl], idx) => {
+      const f = MAP.floors.length > 1 ? (fl ?? idx % 2) : 0;
       const p = PROFILES[key], s = p.sim;
       const load = 1 + (this.rand() * 2 - 1) * WORKLOAD_SPREAD;
-      const node = startNodes[Math.floor(this.rand() * startNodes.length)];
-      return { id, key, model: p.model, lf: key === 'lf300', runtimeMin: s.runtimeH * 60, wh: p.batteryWh || 0, drain: 100 / (s.runtimeH * 60) * load, rate: (s.window[1] - s.window[0]) / s.chargeMin,
-               cycles: s.cycles, soc: 85 + this.rand() * 15, soh: 100, state: 'working', node, path: [], dest: 'S',
+      const node = startNodes[f][Math.floor(this.rand() * startNodes[f].length)];
+      return { id, key, f, hub: MAP.floors[f].hub, top: MAP.floors[f].top, model: p.model, lf: key === 'lf300', runtimeMin: s.runtimeH * 60, wh: p.batteryWh || 0, drain: 100 / (s.runtimeH * 60) * load, rate: (s.window[1] - s.window[0]) / s.chargeMin,
+               cycles: s.cycles, soc: 85 + this.rand() * 15, soh: 100, state: 'working', node, path: [], dest: MAP.floors[f].hub,
                dwell: Math.floor(this.rand() * 4), pos: NODES[node].slice(), prev: NODES[node].slice(), trace: null, pad: -1,
                workMin: 0, waitMin: 0, charges: 0, flats: 0, telSoc: null, telState: null, socHist: [], resv: null, eUsed: 0, eChg: 0, cycTop: 0 };
     });
     for (const r of this.robots) r.cycTop = r.soc;
   }
-  padName(i) { return this.padNodes[i] === 'C4' ? 'C4' : 'C' + (i + 1); }
+  padName(i) { return this.docks[i].name; }
   note(text) { this.log.unshift({ t: this.t, text }); if (this.log.length > 120) this.log.pop(); }
   /* Battery wear (assumption until fitted to NASA PCoE / CALCE data):
      - Depth of discharge: a cycle of depth D costs (D ^ WEAR_K) of a full cycle, so shallow cycles wear less per % used.
@@ -859,28 +930,28 @@ class World {
   whPerWorkH() { return this.workMin ? this.eUsed / (this.workMin / 60) : 0; }
 
   distTo(r, node) { const f = r.path.length ? r.path[0] : r.node; return Math.hypot(NODES[f][0] - r.pos[0], NODES[f][1] - r.pos[1]) + DIST[f][node]; }
-  travelMin(r, dest = 'S') { return Math.ceil(this.distTo(r, dest) / SPEED_UNITS) + 1; }
+  travelMin(r, dest = r.hub) { return Math.ceil(this.distTo(r, dest) / SPEED_UNITS) + 1; }
   minutesLeft(r) { return Math.max(0, (r.soc - FLOOR) / r.drain); }
-  c4Index() { return this.padNodes.indexOf('C4'); }
-  c4Free() { const i = this.c4Index(); return i >= 0 && !this.pads[i] && !this.claim[i]; }
-  hubFree() {
-    const free = this.padNodes.filter((n, i) => n === 'S' && !this.pads[i]).length;
-    const coming = this.robots.filter(x => (x.state === 'toCharger' || x.state === 'waiting') && x.dest === 'S').length;
+  c4Index(f) { return this.docks.findIndex(d => d.f === f && d.top); }
+  c4Free(f) { const i = this.c4Index(f); return i >= 0 && !this.pads[i] && !this.claim[i]; }
+  hubFree(f) {
+    const free = this.docks.filter((d, i) => d.f === f && !d.top && !this.pads[i]).length, hub = MAP.floors[f].hub;
+    const coming = this.robots.filter(x => (x.state === 'toCharger' || x.state === 'waiting') && x.dest === hub).length;
     return free - coming;
   }
-  goCharge(r, text, dest = 'S') {
+  goCharge(r, text, dest = r.hub) {
     const from = r.path.length ? r.path[0] : r.node;
     r.path = (r.path.length ? [r.path[0]] : []).concat(bfs(from, dest)); if (!r.path.length && r.node !== dest) r.path = [dest];
     r.dest = dest; r.state = 'toCharger'; this.msgCtl++; this.note(text);
   }
   /* Simple, Smart and AI: use the C4 dock when it is free and closer than the hub (AI also when the hub is full). */
   pickDock(r) {
-    if (!this.c4Free()) return 'S';
-    const closer = this.distTo(r, 'C4') < this.distTo(r, 'S');
-    if (closer || (this.pol.predictive && this.hubFree() <= 0)) { this.claim[this.c4Index()] = r; return 'C4'; }
-    return 'S';
+    if (!this.c4Free(r.f)) return r.hub;
+    const closer = this.distTo(r, r.top) < this.distTo(r, r.hub);
+    if (closer || (this.pol.predictive && this.hubFree(r.f) <= 0)) { this.claim[this.c4Index(r.f)] = r; return r.top; }
+    return r.hub;
   }
-  send(r, why) { const d = this.pickDock(r); this.goCharge(r, `${r.id} → ${d === 'C4' ? 'C4' : 'hub'} (${Math.round(r.soc)}%${why ? ', ' + why : ''})`, d); }
+  send(r, why) { const d = this.pickDock(r); this.goCharge(r, `${r.id} → ${d === r.top ? MAP.floors[r.f].padNames[3] : 'hub'} (${Math.round(r.soc)}%${why ? ', ' + why : ''})`, d); }
   /* Cooperative rule: book the latest free slot that lets the robot arrive near 30%, never later than 20%.
      If no slot fits, a robot with plenty of battery left gives up its slot (negotiation). Every booking is broadcast. */
   book(r) {
@@ -889,6 +960,7 @@ class World {
     const find = skip => {
       let best = null;
       this.res.forEach((list, i) => {
+        if (this.docks[i].f !== r.f) return;   /* only docks on the robot's own floor */
         const travel = this.travelMin(r, this.padNodes[i]);
         const Ts = now + Math.max(travel, (r.soc - P.goAt) / r.drain), Ls = now + Math.max(travel, (r.soc - P.critical) / r.drain);
         const L = list.filter(x => x !== skip), cands = new Set([now + travel, Math.round(Ts)]);
@@ -907,7 +979,7 @@ class World {
       const Ls = now + (r.soc - P.critical) / r.drain;
       let victim = null;
       for (const list of this.res) for (const x of list) {
-        if (x.r.state !== 'working' || x.start > Ls) continue;
+        if (x.r.f !== r.f || x.r.state !== 'working' || x.start > Ls) continue;
         const slack = (x.r.soc - P.critical) / x.r.drain - (x.start - now);
         if (slack > 60 && (!victim || slack > victim.slack)) victim = { x, slack };
       }
@@ -942,12 +1014,13 @@ class World {
     if (P.predictive) {
       for (const r of R) {
         if (r.state !== 'working') continue;
-        const ml = this.minutesLeft(r), tr = Math.min(this.distTo(r, 'S'), this.c4Index() >= 0 ? this.distTo(r, 'C4') : Infinity) / SPEED_UNITS;
+        const ml = this.minutesLeft(r), tr = Math.min(this.distTo(r, r.hub), this.c4Index(r.f) >= 0 ? this.distTo(r, r.top) : Infinity) / SPEED_UNITS;
         if (ml <= tr * 1.3 + Math.max(2, 0.08 * r.runtimeMin)) { this.send(r, `${Math.round(ml)} min left`); working--; this.aiDec++; }
       }
-      let free = Math.max(0, this.hubFree()) + (this.c4Free() ? 1 : 0);
-      if (free) {
-        const cands = R.filter(r => r.state === 'working' && r.soc < 50 && this.minutesLeft(r) < 120).sort((a, b) => this.minutesLeft(a) - this.minutesLeft(b));
+      for (let f = 0; f < MAP.floors.length; f++) {
+        let free = Math.max(0, this.hubFree(f)) + (this.c4Free(f) ? 1 : 0);
+        if (!free) continue;
+        const cands = R.filter(r => r.f === f && r.state === 'working' && r.soc < 50 && this.minutesLeft(r) < 120).sort((a, b) => this.minutesLeft(a) - this.minutesLeft(b));
         for (const r of cands) {
           if (!free || (working - 1) / N < P.minWorkRatio) break;
           this.send(r, 'free dock, top-up'); working--; free--; this.aiDec++;
@@ -966,8 +1039,8 @@ class World {
         const need = r.soc <= P.goAt;
         let opp = false;
         if (P.oppBelow !== null && r.soc < P.oppBelow) {
-          const busy = R.filter(x => x.state === 'charging' || x.state === 'toCharger').length + this.queue.length;
-          opp = busy < this.chargers && (working - 1) / N >= P.minWorkRatio;
+          const busy = R.filter(x => x.f === r.f && x.state !== 'working').length;
+          opp = busy < this.docks.filter(d => d.f === r.f).length && (working - 1) / N >= P.minWorkRatio;
         }
         if (need || opp) { this.send(r, need ? '' : 'early charge'); working--; }
       }
@@ -978,12 +1051,12 @@ class World {
       if (r.state === 'working') {
         if (!r.path.length) {
           if (r.dwell > 0) r.dwell--;
-          else { const opts = STATIONS.filter(s => s.node !== r.node), st = opts[Math.floor(this.rand() * opts.length)]; r.path = bfs(r.node, st.node); r.dwell = 1 + Math.floor(this.rand() * 4); }
+          else { const opts = STATIONS.filter(s => s.floor === r.f && s.node !== r.node), st = opts[Math.floor(this.rand() * opts.length)]; r.path = bfs(r.node, st.node); r.dwell = 1 + Math.floor(this.rand() * 4); }
         }
         this.moveAlong(r, SPEED_UNITS); r.soc -= r.drain; this.wear(r, r.drain, false); this.workMin++; r.workMin++;
       } else if (r.state === 'toCharger') {
         this.moveAlong(r, SPEED_UNITS); r.soc -= r.drain; this.wear(r, r.drain, false);
-        if (!r.path.length) { r.state = 'waiting'; this.queue.push(r); this.note(`${r.id} ${r.resv ? `arrived for ${this.padName(r.resv.pad)}` : r.dest === 'C4' ? 'arrived at C4' : 'joined the charging queue'}`); }
+        if (!r.path.length) { r.state = 'waiting'; this.queue.push(r); this.note(`${r.id} ${r.resv ? `arrived for ${this.padName(r.resv.pad)}` : r.dest === r.top ? `arrived at ${MAP.floors[r.f].padNames[3]}` : 'joined the charging queue'}`); }
       } else if (r.state === 'waiting') {
         r.soc -= r.drain * 0.05; this.waitMin++; r.waitMin++;
       } else if (r.state === 'charging') {
@@ -999,7 +1072,7 @@ class World {
       /* A robot that empties its battery stops: an operator carries it to the hub queue. */
       if (r.soc <= 0 && (r.state === 'working' || r.state === 'toCharger')) {
         r.soc = 0; this.releaseClaim(r); this.releaseResv(r);
-        r.state = 'waiting'; r.node = 'S'; r.dest = 'S'; r.pos = NODES.S.slice(); r.path = []; this.queue.push(r);
+        r.state = 'waiting'; r.node = r.hub; r.dest = r.hub; r.pos = NODES[r.hub].slice(); r.path = []; this.queue.push(r);
         r.flats++; this.flat++; this.msgCtl++; this.note(`⚠ ${r.id} ran flat; an operator carried it to the hub`);
       }
       r.soc = Math.max(0, r.soc);
@@ -1019,7 +1092,7 @@ class World {
           if (!soon) for (const q of here) if (!r || (q.resv ? q.resv.start : 0) < (r.resv ? r.resv.start : 0)) r = q;
           if (r && r.resv) { this.res[r.resv.pad] = this.res[r.resv.pad].filter(x => x !== r.resv); r.resv.pad = i; this.res[i].push(r.resv); }
         }
-      } else if (this.padNodes[i] === 'C4') {
+      } else if (this.docks[i].top) {
         r = here.find(q => this.claim[i] === q) || here[0];
       } else {
         if (P.order === 'lowest') here.sort((a, b) => a.soc - b.soc);
@@ -1044,22 +1117,24 @@ class World {
 /* ======================= STATE & STORAGE ======================= */
 const STORE = 'abuFleetTwin11';
 const state = { seed: 7, chargers: 3, c4: true, view: 'smart', speed: 15, running: false, simT: 0, selected: null, fleet: DEFAULT_FLEET.slice(),
-                customCount: 0, page: 'live', dock: 'fleet', sort: { key: 'id', dir: 1 }, theme: 'dark' };
+                customCount: 0, map: 'plans', floor: 0, page: 'live', dock: 'fleet', sort: { key: 'id', dir: 1 }, theme: 'dark' };
 try {
   const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
   if (saved) {
     for (const [k, p] of Object.entries(saved.custom || {})) PROFILES[k] = p;
     state.customCount = saved.customCount || 0;
-    if (Array.isArray(saved.fleet)) { const ok = saved.fleet.filter(([, k]) => PROFILES[k] && PROFILES[k].sim); if (ok.length) state.fleet = ok; }
+    if (Array.isArray(saved.fleet)) { const ok = saved.fleet.filter(([, k]) => PROFILES[k] && PROFILES[k].sim); if (ok.length) state.fleet = ok.slice(0, MAX_ROBOTS).map(([id, k, f], i) => [id, k, f === 0 || f === 1 ? f : i % 2]); }
+    if (saved.map === 'kroki') state.map = 'kroki';
     if (saved.chargers) state.chargers = Math.min(MAX_HUB, saved.chargers);
     if (typeof saved.c4 === 'boolean') state.c4 = saved.c4;
     if (saved.theme === 'light' || saved.theme === 'dark') state.theme = saved.theme;
   }
 } catch (e) { /* storage not available */ }
+if (!PLANS) state.map = 'kroki';
 function save() {
   try {
     const custom = {}; for (const [k, p] of Object.entries(PROFILES)) if (p.custom) custom[k] = p;
-    localStorage.setItem(STORE, JSON.stringify({ fleet: state.fleet, custom, customCount: state.customCount, chargers: state.chargers, c4: state.c4, theme: state.theme }));
+    localStorage.setItem(STORE, JSON.stringify({ fleet: state.fleet, custom, customCount: state.customCount, chargers: state.chargers, c4: state.c4, theme: state.theme, map: state.map }));
   } catch (e) { /* ignore */ }
 }
 
@@ -1084,13 +1159,15 @@ function winners(vals, better) { if (!better) return []; const best = better ===
 let worlds, trails = {}, lastKey = '';
 
 function reset() {
+  if (MAP.key !== state.map) loadMap(state.map);
+  if (state.floor >= MAP.floors.length) state.floor = 0;
   worlds = {}; for (const k of RULES) worlds[k] = new World(k, state.seed, state.chargers, state.c4, state.fleet);
   state.simT = 0; state.running = false; $('dialog').classList.remove('open'); state.estop = false; applyEstop();
   if (state.selected && !state.fleet.some(([id]) => id === state.selected)) state.selected = null;
   $('chCount').textContent = state.chargers; $('c4').checked = state.c4;
   for (const id of ['navFleetCount', 'dockFleetCount', 'fleetCount']) $(id).textContent = state.fleet.length;
   trails = {}; lastKey = '';
-  buildMap(); buildManage(); buildLibrary(); render(0); setPlay();
+  buildMap(); buildFloors(); buildStations(); buildManage(); buildLibrary(); render(0); setPlay();
 }
 function setPlay() {
   const done = worlds.smart.t >= DAY_MIN;
@@ -1159,8 +1236,8 @@ $('policy').onclick = e => {
   trails = {}; lastKey = ''; render(0);
 };
 $('chMinus').onclick = () => { if (state.chargers > 1) { state.chargers--; save(); reset(); toast(`${state.chargers} hub dock${state.chargers > 1 ? 's' : ''}. A new day has started.`); } };
-$('chPlus').onclick = () => { if (state.chargers < MAX_HUB) { state.chargers++; save(); reset(); toast(`${state.chargers} hub docks. A new day has started.`); } else toast(`The robot room holds ${MAX_HUB} docks. Use the C4 dock for more.`, false); };
-$('c4').onchange = e => { state.c4 = e.target.checked; save(); reset(); toast(`C4 dock ${state.c4 ? 'on' : 'off'}. A new day has started.`); };
+$('chPlus').onclick = () => { if (state.chargers < MAX_HUB) { state.chargers++; save(); reset(); toast(`${state.chargers} hub docks. A new day has started.`); } else toast(`Each hub holds ${MAX_HUB} docks. Use the top-up dock for more.`, false); };
+$('c4').onchange = e => { state.c4 = e.target.checked; save(); reset(); toast(`Top-up dock ${state.c4 ? 'on' : 'off'}. A new day has started.`); };
 /* Restart: same day (same robots, same starting batteries), back to 07:00, all three rules from zero. */
 $('restart').onclick = () => { reset(); toast('Day restarted from 07:00. Press Start.'); };
 const newDay = () => { state.seed = Math.floor(Math.random() * 1e6); reset(); toast('New random day ready. Press Start.'); };
@@ -1201,9 +1278,18 @@ window.addEventListener('keydown', e => {
 function nextId(key) { const pre = PROFILES[key].prefix; let n = 1; while (state.fleet.some(([id]) => id === pre + n)) n++; return pre + n; }
 function addRobot(key) {
   if (state.fleet.length >= MAX_ROBOTS) { toast(`The fleet is full (${MAX_ROBOTS} robots). Remove one first.`, false); return; }
-  const id = nextId(key); state.fleet.push([id, key]); save(); reset();
+  const on = f => state.fleet.filter(x => x[2] === f).length, id = nextId(key); state.fleet.push([id, key, on(1) < on(0) ? 1 : 0]); save(); reset();
   toast(`Added ${id} (${PROFILES[key].model}). A new day has started.`);
 }
+/* Add many robots at once. floor: 0, 1 or 'both' (shared equally). */
+function addRobots(key, count, floor) {
+  const n = Math.min(Math.max(0, Math.floor(count) || 0), MAX_ROBOTS - state.fleet.length);
+  if (!n) { toast(state.fleet.length >= MAX_ROBOTS ? `The fleet is full (${MAX_ROBOTS} robots).` : 'Enter how many robots to add.', false); return 0; }
+  for (let i = 0; i < n; i++) state.fleet.push([nextId(key), key, floor === 'both' ? i % 2 : +floor]);
+  save(); reset(); toast(`Added ${n} × ${PROFILES[key].model}${n < count ? ` (limit ${MAX_ROBOTS})` : ''}. A new day has started.`); return n;
+}
+$('bulkAdd').onclick = () => addRobots($('bulkModel').value, +$('bulkN').value, $('bulkFloor').value);
+$('bulkReset').onclick = () => { state.fleet = DEFAULT_FLEET.map(x => x.slice()); save(); reset(); toast('Back to the default fleet of 8 robots.'); };
 function removeRobot(id) {
   if (state.fleet.length <= 1) { toast('Keep at least one robot in the fleet.', false); return; }
   state.fleet = state.fleet.filter(([x]) => x !== id); save(); reset();
@@ -1227,10 +1313,13 @@ $('customForm').addEventListener('submit', e => {
   addRobot(key);
 });
 function buildManage() {
-  $('manageTbl').innerHTML = '<thead><tr><th>Robot</th><th>Model</th><th>Type</th><th>Runtime</th><th>Charge</th><th></th></tr></thead><tbody>' +
-    state.fleet.map(([id, k]) => { const p = PROFILES[k], s = p.sim;
-      return `<tr><td><b>${esc(id)}</b></td><td>${esc(p.model)}</td><td class="muted">${esc(p.type)}</td><td>${fmtRun(s.runtimeH)}</td><td>${s.chargeMin} min (${s.window[0]}–${s.window[1]}%)</td>
+  $('manageTbl').innerHTML = '<thead><tr><th>Robot</th><th>Model</th><th>Type</th><th>Floor</th><th>Runtime</th><th>Charge</th><th></th></tr></thead><tbody>' +
+    state.fleet.map(([id, k, f]) => { const p = PROFILES[k], s = p.sim;
+      return `<tr><td><b>${esc(id)}</b></td><td>${esc(p.model)}</td><td class="muted">${esc(p.type)}</td><td>${MAP.floors.length > 1 ? `<select class="flsel" data-fl="${esc(id)}" aria-label="Floor of ${esc(id)}">${MAP.floors.map((F, i) => `<option value="${i}"${i === f ? ' selected' : ''}>${F.short}</option>`).join('')}</select>` : 'Lower'}</td><td>${fmtRun(s.runtimeH)}</td><td>${s.chargeMin} min (${s.window[0]}–${s.window[1]}%)</td>
         <td class="r"><button class="btn sm danger" data-rm="${esc(id)}">Remove</button></td></tr>`; }).join('') + '</tbody>';
+  for (const b of $('manageTbl').querySelectorAll('[data-fl]')) b.onchange = () => { state.fleet.find(([x]) => x === b.dataset.fl)[2] = +b.value; save(); reset(); toast(`${b.dataset.fl} moved to the ${MAP.floors[+b.value].name.toLowerCase()}. A new day has started.`); };
+  const bm = $('bulkModel').value; $('bulkModel').innerHTML = Object.entries(PROFILES).map(([k, p]) => `<option value="${k}">${esc(p.model)}</option>`).join(''); if (PROFILES[bm]) $('bulkModel').value = bm;
+  $('bulkFloor').disabled = MAP.floors.length < 2;
   for (const b of $('manageTbl').querySelectorAll('[data-rm]')) b.onclick = () => removeRobot(b.dataset.rm);
 }
 function buildLibrary() {
@@ -1251,16 +1340,23 @@ function buildLibrary() {
 const SVGNS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
 let robotEls = {}, padEls = [];
-function padPos(i) { const w = worlds[state.view]; return w.padNodes[i] === 'C4' ? C4_POS : hubPadPos(i); }
-const QUEUE_LINE = [[250, 546], [215, 485], [298, 440], [500, 440]];
-function queuePos(i) {
-  let d = i * 24;
-  for (let k = 1; k < QUEUE_LINE.length; k++) {
-    const [ax, ay] = QUEUE_LINE[k - 1], [bx, by] = QUEUE_LINE[k], L = Math.hypot(bx - ax, by - ay);
+function padPos(i) { return worlds[state.view].docks[i].pos; }
+/* Waiting robots stand along the queue line; with a long queue they stand closer together. */
+function queuePos(i, n) {
+  const Q = MAP.floors[state.floor].queue;
+  let total = 0; for (let k = 1; k < Q.length; k++) total += Math.hypot(Q[k][0] - Q[k - 1][0], Q[k][1] - Q[k - 1][1]);
+  let d = i * Math.min(MAP.unit === 'm' ? 19 * dotScale() : 24, total / Math.max(1, n));
+  for (let k = 1; k < Q.length; k++) {
+    const [ax, ay] = Q[k - 1], [bx, by] = Q[k], L = Math.hypot(bx - ax, by - ay);
     if (d <= L) return [ax + (bx - ax) * d / L, ay + (by - ay) * d / L]; d -= L;
   }
-  return QUEUE_LINE[QUEUE_LINE.length - 1].slice();
+  return Q[Q.length - 1].slice();
 }
+/* Robots get smaller as a floor fills up, and their names show only on hover or when selected. */
+const floorCount = () => MAP.floors.length > 1 ? state.fleet.filter(x => x[2] === state.floor).length : state.fleet.length;
+function dotScale() { const n = floorCount(); return MAP.unit === 'm' ? (n <= 12 ? 1.15 : n <= 30 ? .9 : .7) : (n <= 16 ? .72 : .5); }
+/* Small sideways offset per robot so two robots in the same corridor do not hide each other (drawing only). */
+function lane(id) { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return [(h % 9) - 4, ((h >> 4) % 9) - 4]; }
 const ROOMS = [
   { x: 60, y: 33, w: 100, h: 557, name: 'Library', sub: 'South wing', tx: 72, ty: 300 },
   { x: 165, y: 107, w: 120, h: 208, name: 'Offices', sub: 'Classrooms', tx: 177, ty: 133 },
@@ -1271,17 +1367,39 @@ const ROOMS = [
   { x: 515, y: 550, w: 345, h: 68, name: 'Offices · classrooms', tx: 529, ty: 590 },
 ];
 const NOGO = [[755, 450, 34, 58, 'Z1'], [585, 465, 120, 40, 'Z2'], [220, 398, 42, 24, 'Z3'], [160, 548, 20, 74, 'Z4'], [358, 266, 106, 80, 'Z5']];
+const txt = (p, x, y, t, cls, extra = {}) => { const e = el('text', Object.assign({ x, y, class: cls }, extra), p); e.textContent = t; return e; };
+function drawPlan(svg, F) {
+  const f = F.data, P = a => a.map(([x, y]) => `${mx(x).toFixed(1)},${my(y).toFixed(1)}`).join(' ');
+  el('polygon', { points: P(f.outline), class: 'm-floor' }, svg);
+  const rooms = el('g', {}, svg);
+  for (const r of f.rooms) { const e = el('polygon', { points: P(pairs(r.poly)), class: 'm-room k-' + r.kind }, rooms); el('title', {}, e).textContent = `${r.name} · ${r.area} m²`; }
+  for (const z of f.nogo) { const e = el('polygon', { points: P(z.poly), class: 'm-nogo' }, svg); el('title', {}, e).textContent = `${z.id} · ${z.name} · robots may not enter`; }
+  el('path', { d: f.walls.map(w => 'M' + P(pairs(w)).replace(/ /g, 'L') + 'Z').join(''), class: 'm-wall', 'fill-rule': 'evenodd' }, svg);
+  const names = el('g', {}, svg);
+  for (const r of f.rooms) {
+    if (r.area < 40 && !/WC|Café/.test(r.name)) continue;
+    const words = r.name.split(' '), lines = r.name.length > 11 && words.length > 1 && r.area < 160 ? [words.slice(0, Math.floor(words.length / 2)).join(' '), words.slice(Math.floor(words.length / 2)).join(' ')] : [r.name];
+    lines.forEach((l, i) => txt(names, mx(r.x), my(r.y) + i * 14, l, r.area > 150 ? 'm-label big' : 'm-label', { 'text-anchor': 'middle' }));
+  }
+  const big = f.nogo.find(z => z.id === 'Z3'); if (big) { const xs = big.poly.map(p => p[0]), cx = f.id === 'giris' ? 88.8 : 88.6; txt(names, mx(cx), my(37), f.id === 'giris' ? 'Indoor garden' : 'Open to', 'm-sublabel', { 'text-anchor': 'middle' }); if (f.id !== 'giris') txt(names, mx(cx), my(35.6), 'entrance floor', 'm-sublabel', { 'text-anchor': 'middle' }); }
+  txt(svg, mx(0), my(1.2), '', 'm-sublabel');
+  const ent = f.nodes.ENT; txt(svg, mx(ent[0]) - (f.id === 'giris' ? 26 : -22), my(ent[1]) + (f.id === 'giris' ? 34 : 22), 'Entrance', 'm-sublabel', { 'text-anchor': f.id === 'giris' ? 'end' : 'start' });
+  /* 10 m scale bar */
+  const sx = mx(118), sy = my(3); el('path', { d: `M${sx} ${sy - 5}V${sy}H${sx + 100}V${sy - 5}`, style: 'stroke:var(--text-3);stroke-width:1.5;fill:none' }, svg); txt(svg, sx + 50, sy - 8, '10 m', 'm-sublabel', { 'text-anchor': 'middle' });
+}
 function buildMap() {
-  const svg = $('map'); svg.innerHTML = '';
+  const svg = $('map'), F = MAP.floors[state.floor], plan = MAP.unit === 'm'; svg.innerHTML = '';
+  svg.setAttribute('viewBox', MAP.view); svg.classList.toggle('plan', plan); svg.classList.toggle('crowd', floorCount() > 16);
   const w0 = worlds[state.view];
   const defs = el('defs', {}, svg);
   const pat = el('pattern', { id: 'grid', width: 25, height: 25, patternUnits: 'userSpaceOnUse' }, defs);
   el('path', { d: 'M25 0H0V25', fill: 'none', class: 'm-gridline', 'stroke-width': 1 }, pat);
   const ng = el('pattern', { id: 'nogo', width: 8, height: 8, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
   el('line', { x1: 0, y1: 0, x2: 0, y2: 8, stroke: 'var(--danger)', 'stroke-width': 1.5, opacity: .6 }, ng);
-  el('rect', { width: 1000, height: 660, class: 'm-bg' }, svg);
+  el('rect', { x: -400, y: -200, width: 2300, height: 1100, class: 'm-bg' }, svg);
+  const tx = txt;
+  if (plan) drawPlan(svg, F); else {
   el('rect', { width: 1000, height: 660, fill: 'url(#grid)' }, svg);
-  const tx = (p, x, y, t, cls, extra = {}) => { const e = el('text', Object.assign({ x, y, class: cls }, extra), p); e.textContent = t; return e; };
   el('polygon', { points: '60,32 640,32 640,190 860,190 860,622 160,622 160,592 60,592', class: 'm-floor' }, svg);
   const rooms = el('g', {}, svg);
   el('path', { d: 'M413,184 L725,184 L725,313 L600,316 Q530,322 520,422 C480,460 340,450 326,330 C318,250 360,190 413,184 Z', class: 'm-court' }, rooms);
@@ -1296,29 +1414,39 @@ function buildMap() {
   tx(svg, 874, 216, 'Entrance', 'm-sublabel'); tx(svg, 60, 652, 'Emergency exit ↓', 'm-sublabel');
   tx(svg, 500, 20, 'West', 'm-sublabel', { 'text-anchor': 'middle' }); tx(svg, 500, 655, 'East', 'm-sublabel', { 'text-anchor': 'middle' });
   tx(svg, 932, 330, 'North →', 'm-sublabel'); tx(svg, 12, 330, 'South', 'm-sublabel');
-  const roads = el('g', {}, svg);
-  for (const [a, b] of EDGES) { const [x1, y1] = NODES[a], [x2, y2] = NODES[b]; el('line', { x1, y1, x2, y2, class: 'm-road', 'stroke-width': 14, 'stroke-linecap': 'round' }, roads); }
-  for (const [a, b] of EDGES) { const [x1, y1] = NODES[a], [x2, y2] = NODES[b]; el('line', { x1, y1, x2, y2, class: 'm-roadline', 'stroke-width': 1.2, 'stroke-dasharray': '7 7' }, roads); }
-  for (const st of STATIONS) {
+  }
+  const roads = el('g', { class: 'roads' }, svg);
+  for (const [a, b] of EDGES.filter(e => NODE_FLOOR[e[0]] === state.floor)) { const [x1, y1] = NODES[a], [x2, y2] = NODES[b]; el('line', { x1, y1, x2, y2, class: 'm-road', 'stroke-width': plan ? 12 : 14, 'stroke-linecap': 'round' }, roads); }
+  for (const [a, b] of EDGES.filter(e => NODE_FLOOR[e[0]] === state.floor)) { const [x1, y1] = NODES[a], [x2, y2] = NODES[b]; el('line', { x1, y1, x2, y2, class: 'm-roadline', 'stroke-width': 1.2, 'stroke-dasharray': '7 7' }, roads); }
+  for (const st of STATIONS.filter(x => x.floor === state.floor)) {
     const [x, y] = NODES[st.node];
     el('circle', { cx: x, cy: y, r: 6.5, class: 'm-st' }, roads);
     const t = tx(roads, x, y - 11, st.id, 'm-sttext', { 'text-anchor': 'middle' }); el('title', {}, t).textContent = st.name;
   }
-  const hub = el('g', {}, svg), n = state.chargers;
+  const hub = el('g', {}, svg);
+  if (plan) txt(hub, F.pads[2][0] - 14, F.pads[2][1] - 18, 'Charging hub', 'm-hubtext', { 'text-anchor': 'end' });
+  else {
   el('rect', { x: 180, y: 550, width: 150, height: 68, rx: 6, class: 'm-hub', 'stroke-width': 1.2 }, hub);
   tx(hub, 186, 638, 'Robot room · charging hub', 'm-hubtext');
   tx(hub, 300, 540, '← Queue', 'm-qtext', { 'text-anchor': 'start' });
+  }
   padEls = [];
-  w0.padNodes.forEach((node, i) => {
-    const [x, y] = padPos(i), c4 = node === 'C4';
-    padEls.push(el('rect', { x: x - 15, y: y - 15, width: 30, height: 30, rx: 7, class: 'm-pad' + (c4 ? ' c4' : '') }, hub)); hoverTip(padEls[i], 'pad', i);
+  w0.docks.forEach((dk, i) => {
+    if (dk.f !== state.floor) return;
+    const [x, y] = dk.pos, c4 = dk.top;
+    if (plan) {
+      padEls[i] = el('rect', { x: x - 9, y: y - 9, width: 18, height: 18, rx: 4, class: 'm-pad' + (c4 ? ' c4' : '') }, hub); hoverTip(padEls[i], 'pad', i);
+      txt(hub, x + (c4 ? 0 : -20), y + (c4 ? 21 : 4), dk.name, c4 ? 'm-c4text' : 'm-padno', { 'text-anchor': c4 ? 'middle' : 'end' }); return;
+    }
+    padEls[i] = (el('rect', { x: x - 15, y: y - 15, width: 30, height: 30, rx: 7, class: 'm-pad' + (c4 ? ' c4' : '') }, hub)); hoverTip(padEls[i], 'pad', i);
     tx(hub, c4 ? x : x, c4 ? y - 21 : y + 27, w0.padName(i), c4 ? 'm-c4text' : 'm-padno', { 'text-anchor': 'middle' });
   });
   const routeLayer = el('g', { class: 'routes' }, svg);
   const trailLayer = el('g', { class: 'trails' }, svg);
   robotEls = {};
   const layer = el('g', {}, svg);
-  for (const [id] of state.fleet) {
+  for (const [id, , fl] of state.fleet) {
+    if (MAP.floors.length > 1 && fl !== state.floor) continue;
     const trail = el('polyline', { class: 'm-trail', points: '' }, trailLayer);
     const route = el('polyline', { class: 'm-route', points: '' }, routeLayer), routeEnd = el('circle', { r: 4, class: 'm-routeend', visibility: 'hidden' }, routeLayer);
     const g = el('g', { style: 'cursor:pointer', role: 'button', 'aria-label': 'Robot ' + id }, layer);
@@ -1332,15 +1460,19 @@ function buildMap() {
     const label = el('text', { 'text-anchor': 'middle', y: 29, class: 'm-rid' }, g); label.textContent = id;
     g.addEventListener('click', () => selectRobot(id));
     hoverTip(g, 'robot', id);
-    robotEls[id] = { g, arc, core, sel, trail, route, routeEnd, low };
+    robotEls[id] = { lane: plan ? lane(id) : [0, 0], g, arc, core, sel, trail, route, routeEnd, low };
   }
   applyLayers();
 }
 function robotDrawPos(w, r, frac) {
   if (r.state === 'charging') return padPos(r.pad);
   if (r.state === 'waiting') {
-    if (r.node === 'C4') { const k = w.queue.filter(q => q.node === 'C4').indexOf(r); return [C4_POS[0] + 26 + k * 24, C4_POS[1] + 6]; }
-    return queuePos(w.queue.filter(q => q.node !== 'C4').indexOf(r));
+    if (r.node === r.top) {
+      const F = MAP.floors[r.f], k = w.queue.filter(q => q.node === r.top).indexOf(r), d = 26 + k * 24;
+      return F.topQ0 ? [F.topPos[0] + d, F.topPos[1] + 6] : [NODES[r.top][0] + F.topQ[0] * d, NODES[r.top][1] + F.topQ[1] * d];
+    }
+    const line = w.queue.filter(q => q.f === r.f && q.node !== r.top);
+    return queuePos(line.indexOf(r), line.length);
   }
   const tr = r.trace;   /* follow the corners the robot passed during this minute */
   if (tr && tr.length > 2) {
@@ -1351,6 +1483,37 @@ function robotDrawPos(w, r, frac) {
   }
   return [r.prev[0] + (r.pos[0] - r.prev[0]) * frac, r.prev[1] + (r.pos[1] - r.prev[1]) * frac];
 }
+/* ---- Floor switch, map choice and the small preview of the other floor ---- */
+function setFloor(i) { if (i === state.floor || !MAP.floors[i]) return; state.floor = i; trails = {}; lastKey = ''; hideTip(); buildMap(); buildFloors(); render(state.running ? state.simT % 1 : 1); }
+function buildFloors() {
+  const F = MAP.floors[state.floor], two = MAP.floors.length > 1;
+  $('mapTitle').textContent = F.name; $('mapSel').value = MAP.key; $('mapSel').disabled = !PLANS;
+  $('floors').hidden = !two; $('mini').hidden = !two;
+  $('floors').innerHTML = two ? MAP.floors.map((x, i) => `<button data-floor="${i}" aria-pressed="${i === state.floor}" title="${x.name} (${x.sub})">${x.short}<b id="flN${i}"></b></button>`).join('') : '';
+  $('maphint').textContent = two ? `${F.sub} · to scale, 1 m/s · click a robot for details` : 'First kroki · distances in px · click a robot for details';
+  if (two) {
+    const o = MAP.floors[1 - state.floor], f = o.data;
+    $('miniName').textContent = o.name;
+    $('miniSvg').innerHTML = `<polygon class="m-floor" points="${f.outline.map(([x, y]) => mx(x) + ',' + my(y)).join(' ')}"/>${f.nogo.filter(z => z.id === 'Z3').map(z => `<polygon class="m-minivoid" points="${z.poly.map(([x, y]) => mx(x) + ',' + my(y)).join(' ')}"/>`).join('')}<g id="miniDots"></g>`;
+    $('mini').setAttribute('aria-label', `Show the ${o.name.toLowerCase()}`);
+  }
+}
+/* Bottleneck hint per floor: 3 or more robots waiting for a dock (Zeynep's panel will replace this simple rule). */
+const JAM_AT = 3;
+function renderFloors(frac) {
+  if (MAP.floors.length < 2) return;
+  const w = worlds[state.view], o = 1 - state.floor;
+  MAP.floors.forEach((x, i) => {
+    const n = w.robots.filter(r => r.f === i).length, q = w.queue.filter(r => r.f === i).length, b = $('flN' + i); if (!b) return;
+    const t = q ? `${n} · ${q} waiting` : String(n); if (b.textContent !== t) b.textContent = t;
+    b.parentNode.classList.toggle('jam', q >= JAM_AT); if (i === o) $('mini').classList.toggle('jam', q >= JAM_AT);
+    if (i === o) $('miniInfo').textContent = q >= JAM_AT ? `${q} waiting` : `${n} robots`;
+  });
+  $('miniDots').innerHTML = w.robots.filter(r => r.f === o).map(r => { const [x, y] = r.state === 'charging' ? w.docks[r.pad].pos : r.pos; return `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="13" fill="var(${STATE_VAR[r.state]})"/>`; }).join('');
+}
+$('floors').onclick = e => { const b = e.target.closest('[data-floor]'); if (b) setFloor(+b.dataset.floor); };
+$('mini').onclick = () => setFloor(1 - state.floor);
+$('mapSel').onchange = e => { state.map = e.target.value; state.floor = 0; save(); reset(); toast(`${state.map === 'kroki' ? 'First kroki' : 'Real floor plans'} loaded. A new day has started.`); };
 /* ---- Info box: hover (mouse) or tap (touch) a robot or a charging station ---- */
 const tipState = { kind: null, id: null };
 function hoverTip(node, kind, id) {
@@ -1403,7 +1566,8 @@ function setMapMode(on) {
 $('mapMode').onclick = () => setMapMode(!state.mapMode);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && state.mapMode) setMapMode(false); });
 
-function selectRobot(id) { state.selected = id && state.selected !== id ? id : null; lastKey = ''; render(state.running ? state.simT % 1 : 1); }
+function selectRobot(id) { state.selected = id && state.selected !== id ? id : null; lastKey = '';
+  const sr = state.selected && worlds[state.view].robots.find(x => x.id === state.selected); if (sr && sr.f !== state.floor) setFloor(sr.f); render(state.running ? state.simT % 1 : 1); }
 
 /* ======================= KPIs ======================= */
 const KPIS = [
@@ -1498,9 +1662,9 @@ function renderInspector() {
     if (r.state === 'working') next = r.resv ? `<div><small>Leaves for charging in</small><b>${fmtDur(r.resv.depart - w.t)}</b></div>` : `<div><small>Next charge in about</small><b>${fmtDur((r.soc - P.goAt) / r.drain)}</b></div>`;
     else if (r.state === 'charging') next = `<div><small>Charged to ${w.chargeTarget(r)}% in</small><b>${fmtDur(etaCharge(r, P))}</b></div>`;
     else if (r.state === 'waiting') next = `<div><small>Queue position</small><b>#${w.queue.indexOf(r) + 1} of ${w.queue.length}</b></div>`;
-    else next = `<div><small>Heading to</small><b>${r.dest === 'C4' ? 'Dock C4' : 'Charging hub'}</b></div>`;
+    else next = `<div><small>Heading to</small><b>${r.dest === r.top ? 'Dock ' + MAP.floors[r.f].padNames[3] : 'Charging hub'}</b></div>`;
     $('insp').innerHTML = `
-      <div class="ins-head"><span class="rbadge ${ST[r.state]}">${esc(r.id)}</span><div><b>${esc(r.id)} · ${esc(r.model)}</b><small>${esc(PROFILES[r.key].type)}</small></div></div>
+      <div class="ins-head"><span class="rbadge ${ST[r.state]}">${esc(r.id)}</span><div><b>${esc(r.id)} · ${esc(r.model)}</b><small>${esc(PROFILES[r.key].type)}${MAP.floors.length > 1 ? ' · ' + MAP.floors[r.f].name : ''}</small></div></div>
       <div><span class="pill ${ST[r.state]}">${STATE_NAME[r.state]}</span></div>
       <div class="gauge-row">${gaugeSvg(r.soc, socVar(r.soc))}
         <div class="kv one">${next}<div><small>Battery health</small><b>${r.soh.toFixed(3)}%</b></div><div><small>Drain rate</small><b>${(r.drain * 60).toFixed(1)}% per hour</b></div>${r.lf ? `<div><small>Pack voltage</small><b>${lfVolts(r.soc).toFixed(2)} V</b></div>` : `<div><small>Work left</small><b>${fmtDur(w.minutesLeft(r))}</b></div>`}</div></div>
@@ -1548,7 +1712,7 @@ function schedule(w) {
 
 /* ======================= DOCK: FLEET TABLE, LOG, MESSAGES ======================= */
 const COLS = [
-  ['id', 'Robot', r => r.id], ['model', 'Model', r => r.model], ['state', 'State', r => STATE_NAME[r.state]], ['soc', 'Battery', r => r.soc],
+  ['id', 'Robot', r => r.id], ['model', 'Model', r => r.model], ['f', 'Floor', r => MAP.floors[r.f].short], ['state', 'State', r => STATE_NAME[r.state]], ['soc', 'Battery', r => r.soc],
   ['soh', 'Health', r => r.soh], ['eUsed', 'Energy (Wh)', r => r.eUsed], ['workMin', 'Working (min)', r => r.workMin], ['waitMin', 'Queue (min)', r => r.waitMin], ['charges', 'Charges', r => r.charges],
 ];
 function renderFleetTable() {
@@ -1556,7 +1720,7 @@ function renderFleetTable() {
   const rows = w.robots.slice().sort((a, b) => { const x = col[2](a), y = col[2](b); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
   $('fleetTbl').tHead.innerHTML = '<tr>' + COLS.map(([k, l]) => `<th class="sort${['soh', 'eUsed', 'workMin', 'waitMin', 'charges'].includes(k) ? ' r' : ''}" data-k="${k}">${l}${k === key ? `<span class="arr">${dir > 0 ? '↑' : '↓'}</span>` : ''}</th>`).join('') + '</tr>';
   $('fleetTbl').tBodies[0].innerHTML = rows.map(r => `<tr class="click${state.selected === r.id ? ' sel' : ''}" data-sel="${esc(r.id)}">
-      <td><b>${esc(r.id)}</b></td><td>${esc(r.model)}</td><td><span class="pill ${ST[r.state]}">${STATE_NAME[r.state]}</span></td>
+      <td><b>${esc(r.id)}</b></td><td>${esc(r.model)}</td><td class="muted">${MAP.floors[r.f].short}</td><td><span class="pill ${ST[r.state]}">${STATE_NAME[r.state]}</span></td>
       <td><span class="batt"><span class="minibar"><i style="width:${r.soc.toFixed(0)}%;background:${socVar(r.soc)}"></i></span>${Math.round(r.soc)}%</span></td>
       <td class="r">${r.soh.toFixed(3)}%</td><td class="r">${fmtN(r.eUsed)}</td><td class="r">${fmtN(r.workMin)}</td><td class="r">${fmtN(r.waitMin)}</td><td class="r">${r.charges}</td></tr>`).join('');
 }
@@ -1639,18 +1803,26 @@ let lastHeavy = 0;
 function render(frac) {
   const w = worlds[state.view];
   w.pads.forEach((r, i) => padEls[i] && padEls[i].classList.toggle('busy', !!r));
+  const sc = dotScale(), at = {};
   for (const r of w.robots) {
     const e = robotEls[r.id]; if (!e) continue;
-    const [x, y] = robotDrawPos(w, r, frac);
-    e.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(.72)`);
+    let [x, y] = robotDrawPos(w, r, frac);
+    if (r.state === 'working' || r.state === 'toCharger') {
+      /* robots standing at the same station form a small cluster instead of hiding each other */
+      let o = e.lane;
+      if (MAP.unit === 'm' && !r.path.length) { const k = at[r.node] = (at[r.node] || 0) + 1, R = 13 * sc * Math.sqrt(k - 1) * 1.25, a = k * 2.4; o = [R * Math.cos(a), R * Math.sin(a)]; }
+      const c = e.off, m = state.running && c ? .12 : 1; e.off = c ? [c[0] + (o[0] - c[0]) * m, c[1] + (o[1] - c[1]) * m] : o.slice();
+      x += e.off[0]; y += e.off[1];
+    } else e.off = null;
+    e.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${sc})`);
     e.arc.setAttribute('stroke-dasharray', `${r.soc.toFixed(1)} 100`); e.arc.setAttribute('class', 'm-rarc ' + socClass(r.soc));
     e.core.setAttribute('class', 'm-rcore ' + ST[r.state]);
     const lowOn = r.soc < 20 && r.state !== 'charging'; if (e.low.classList.contains('on') !== lowOn) e.low.classList.toggle('on', lowOn);
-    e.sel.setAttribute('opacity', state.selected === r.id ? 1 : 0);
+    e.sel.setAttribute('opacity', state.selected === r.id ? 1 : 0); e.g.classList.toggle('sel', state.selected === r.id);
     const tr = trails[r.id] || (trails[r.id] = []);
     if (r.state === 'working' || r.state === 'toCharger') {
       const l = tr[tr.length - 1];
-      if (l && Math.hypot(l[0] - x, l[1] - y) > 45) tr.length = 0;
+      if (l && Math.hypot(l[0] - x, l[1] - y) > (MAP.unit === 'm' ? 160 : 45)) tr.length = 0;
       if (!l || Math.hypot(l[0] - x, l[1] - y) > 4) { tr.push([x, y]); if (tr.length > 18) tr.shift(); }
     } else tr.length = 0;
     e.trail.setAttribute('points', tr.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '));
@@ -1670,6 +1842,7 @@ function render(frac) {
   const now = performance.now(), forced = lastKey === '' || worlds.smart.t >= DAY_MIN;
   if (!forced && state.running && now - lastHeavy < 180) return;
   lastKey = key; lastHeavy = now;
+  renderFloors();
   if (state.page === 'live') {
     renderKpis(); renderInspector(); if (state.mapMode) renderMapChargers();
     if (state.dock === 'fleet') renderFleetTable(); else if (state.dock === 'log') renderLog(); else renderMsgs();
@@ -1736,7 +1909,7 @@ function storeSaved() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save
 function saveDay() {
   const n = saved.length ? Math.max(...saved.map(d => d.n || 0)) + 1 : 1;
   const name = $('dlgSaveName').value.trim() || `Day ${n}`;
-  saved.push({ n, name, savedAt: Date.now(), seed: state.seed, chargers: state.chargers + (state.c4 ? 1 : 0), robots: state.fleet.length, simT: Math.round(state.simT), rules: RULES.slice(), rows: summaryRows() });
+  saved.push({ n, name, savedAt: Date.now(), seed: state.seed, chargers: worlds.smart.chargers, map: MAP.key, robots: state.fleet.length, simT: Math.round(state.simT), rules: RULES.slice(), rows: summaryRows() });
   storeSaved(); $('dlgSave').disabled = true; $('dlgSave').textContent = 'Saved ✓'; toast(`Saved as "${name}". Open "Saved days" to view or compare.`);
 }
 $('dlgSave').onclick = saveDay;
@@ -1809,20 +1982,19 @@ function exportExcel() {
       lib.push([p.model, p.maker, p.type, p.battery, p.batteryWh, p.runtime, p.charge, p.cycles, p.speed,
                 s ? +s.runtimeH.toFixed(3) : '', s ? s.chargeMin : '', s ? `${s.window[0]}-${s.window[1]}` : '', s ? s.cycles : '', p.simNote, counts[k] || 0, p.source]); }
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(lib), 'Robot library');
-    const day = [['Robot', 'Model', 'Policy', 'Battery now (%)', 'LF-300 pack (V)', 'Health (%)', 'State', 'Minutes working', 'Minutes in queue', 'Charges started', 'Ran flat', 'Energy used (kWh)']];
+    const day = [['Robot', 'Model', 'Floor', 'Policy', 'Battery now (%)', 'LF-300 pack (V)', 'Health (%)', 'State', 'Minutes working', 'Minutes in queue', 'Charges started', 'Ran flat', 'Energy used (kWh)']];
     for (const key of RULES) for (const r of worlds[key].robots)
-      day.push([r.id, r.model, POLICIES[key].name, +r.soc.toFixed(1), r.lf ? +lfVolts(r.soc).toFixed(2) : '', +r.soh.toFixed(4), STATE_NAME[r.state], r.workMin, r.waitMin, r.charges, r.flats, +(r.eUsed / 1000).toFixed(6)]);
+      day.push([r.id, r.model, MAP.floors[r.f].name, POLICIES[key].name, +r.soc.toFixed(1), r.lf ? +lfVolts(r.soc).toFixed(2) : '', +r.soh.toFixed(4), STATE_NAME[r.state], r.workMin, r.waitMin, r.charges, r.flats, +(r.eUsed / 1000).toFixed(6)]);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(day), 'Fleet today');
     const sum = [['Measure', ...RULES.map(k => POLICIES[k].name)], ...summaryRows().map(r => r.slice(0, RULES.length + 1)), [],
-      ['Simulated time', fmtClock(state.simT), ''], ['Hub docks', state.chargers, ''], ['C4 dock', state.c4 ? 'on' : 'off', ''], ['Robots', state.fleet.length, ''], ['Random seed (day)', state.seed, '']];
+      ['Simulated time', fmtClock(state.simT), ''], ['Hub docks per floor', state.chargers, ''], ['Top-up docks', state.c4 ? 'on' : 'off', ''], ['Map', MAP.key === 'plans' ? 'Real plans, 2 floors' : 'First kroki', ''], ['Robots', state.fleet.length, ''], ['Random seed (day)', state.seed, '']];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sum), 'Results');
     const cols = [['Working', 'workHist'], ['In queue', 'qHist'], ['Stations busy', 'busyHist'], ['Grid power (W)', 'gridHist'], ['Grid energy (kWh)', 'gridCum']];
     const tl = [['Time', ...cols.flatMap(([l]) => RULES.map(k => `${l} (${POLICIES[k].short})`))]];
     for (let i = 0; i < worlds.smart.workHist.length; i++)
       tl.push([fmtClock(i + 1), ...cols.flatMap(([, h]) => RULES.map(k => { const v = worlds[k][h][i]; return v === undefined ? '' : +(+v).toFixed(3); }))]);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(tl), 'Timeline');
-    const st = [['ID', 'Place', 'x (px)', 'y (px)', 'Trip to hub (px)', 'Trip to C4 (px)']];
-    for (const p of STATIONS) st.push([p.id, p.name, NODES[p.node][0], NODES[p.node][1], Math.round(DIST[p.node].S), Math.round(DIST[p.node].C4)]);
+    const { head, rows: stRows } = stationRows(), st = [head, ...stRows];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(st), 'Stations');
     XLSX.writeFile(wb, `abu-fleet-twin_${fmtClock(state.simT).replace(':', '')}.xlsx`);
     toast('Excel file downloaded: library, fleet, results, timeline and stations.');
@@ -1844,14 +2016,27 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 window.addEventListener('resize', () => { lastKey = ''; });
-(function buildStations() {
-  const rows = [['C1–C3', 'Charging hub, robot room', 'Charger + waiting', ...NODES.S], ['C4', 'North courtyard junction (proposed)', 'Charger, top-ups only', ...NODES.C4]];
-  for (const p of STATIONS) rows.push([p.id, p.name, 'Task station', ...NODES[p.node]]);
-  const tripHub = id => id === 'C1–C3' ? 0 : Math.round(DIST[(STATIONS.find(x => x.id === id) || { node: 'C4' }).node].S);
-  const tripC4 = id => id === 'C4' ? 0 : Math.round(DIST[id === 'C1–C3' ? 'S' : STATIONS.find(x => x.id === id).node].C4);
-  $('stTbl').innerHTML = '<thead><tr><th>ID</th><th>Place</th><th>Type</th><th class="r">x</th><th class="r">y</th><th class="r">Trip to hub</th><th class="r">Trip to C4</th></tr></thead><tbody>' +
-    rows.map(r => `<tr><td><b>${r[0]}</b></td><td>${esc(r[1])}</td><td class="muted">${r[2]}</td><td class="r">${r[3]}</td><td class="r">${r[4]}</td><td class="r">${tripHub(r[0])} px</td><td class="r">${tripC4(r[0])} px</td></tr>`).join('') + '</tbody>';
-})();
+/* Points table: dock and station coordinates in the map's own unit (metres on the real plans, origin bottom-left; px on the kroki). */
+function stationRows() {
+  const m = MAP.unit === 'm', c = n => m ? [+(NODES[n][0] / PX_M).toFixed(1), +(PLANS.height - NODES[n][1] / PX_M).toFixed(1)] : NODES[n], d = (a, b) => m ? +(DIST[a][b] / PX_M).toFixed(1) : Math.round(DIST[a][b]);
+  const rows = [];
+  MAP.floors.forEach((F, i) => {
+    const hub = [`${F.padNames[0]}–${F.padNames[2]}`, m ? F.data.hub.name : 'Charging hub, robot room', 'Charger + waiting', F.hub], top = [F.padNames[3], m ? 'Top-up dock (proposed)' : 'North courtyard junction (proposed)', 'Charger, top-ups only', F.top];
+    for (const [id, name, type, n] of [hub, top, ...STATIONS.filter(s => s.floor === i).map(s => [s.id, s.name, 'Task station', s.node])]) rows.push([id, F.short, name, type, ...c(n), d(n, F.hub), d(n, F.top)]);
+  });
+  return { head: ['ID', 'Floor', 'Place', 'Type', `x (${MAP.unit})`, `y (${MAP.unit})`, `Trip to hub (${MAP.unit})`, `Trip to top-up dock (${MAP.unit})`], rows };
+}
+function buildStations() {
+  const { head, rows } = stationRows(), u = MAP.unit;
+  $('stTbl').innerHTML = '<thead><tr>' + head.map((h, i) => `<th${i > 3 ? ' class="r"' : ''}>${h}</th>`).join('') + '</tr></thead><tbody>' +
+    rows.map(r => '<tr>' + r.map((v, i) => `<td${i > 3 ? ' class="r"' : i === 1 || i === 3 ? ' class="muted"' : ''}>${i ? esc(v) : `<b>${v}</b>`}</td>`).join('') + '</tr>').join('') + '</tbody>';
+  $('stCards').innerHTML = MAP.floors.map((F, f) => {
+    const N = Object.keys(NODES).filter(n => NODE_FLOOR[n] === f), S = STATIONS.filter(x => x.floor === f).map(x => x.node), near = n => Math.min(DIST[n][F.hub], DIST[n][F.top]);
+    const v = x => Math.round(mapDist(x)), mean = g => S.reduce((a, n) => a + g(n), 0) / S.length;
+    return `<div><b>${v(mean(n => DIST[n][F.hub]))} → ${v(mean(near))} ${u}</b><small>${F.name}: average trip from a task station to a dock, without → with ${F.padNames[3]}</small></div>
+      <div><b>${v(Math.max(...N.map(n => DIST[n][F.hub])))} → ${v(Math.max(...N.map(near)))} ${u}</b><small>${F.name}: longest trip to a dock, without → with ${F.padNames[3]}</small></div>`;
+  }).join('');
+}
 applyTheme(); buildKpis(); reset();
 requestAnimationFrame(frame);
 </script>
