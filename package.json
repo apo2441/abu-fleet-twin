@@ -1,0 +1,13 @@
+{
+  "name": "abu-fleet-twin",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.24.0"
+  },
+  "devDependencies": {
+    "@netlify/functions": "^7.1.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

@@ -35,7 +35,7 @@
   .num, .mono { font-variant-numeric: tabular-nums; }
   .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
   svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-  .st-working { color: var(--working); } .st-tocharge { color: var(--tocharge); } .st-queue { color: var(--queue); } .st-charging { color: var(--charging); }
+  .st-working { color: var(--working); } .st-tocharge { color: var(--tocharge); } .st-queue { color: var(--queue); } .st-charging { color: var(--charging); } .st-repair { color: var(--text-3); }
 
   /* ---------- Shell ---------- */
   .shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh; background: linear-gradient(90deg, var(--surface) 223px, var(--border) 223px 224px, transparent 224px); }
@@ -193,6 +193,16 @@
   .mini:hover { border-color: var(--accent); } .mini span { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; } .mini small { color: var(--text-3); font-size: 11.5px; }
   .mapbox .mini svg { position: static; width: 100%; height: 80px; display: block; margin-top: 4px; } .m-minivoid { fill: var(--map-bg); }
   .mini.jam { border-color: var(--danger); } .mini.jam small { color: var(--danger); font-weight: 600; }
+  .btn[hidden] { display: none; } input[type="time"] { color-scheme: dark; } :root[data-theme="light"] input[type="time"] { color-scheme: light; }
+  .repform { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; } .repform label { display: grid; gap: 4px; font-size: 12px; color: var(--text-2); } .repform .flsel { height: 34px; }
+  .reperr { color: var(--danger); font-size: 13px; margin: 8px 0; min-height: 18px; }
+  .chatbtn { position: fixed; right: 20px; bottom: 20px; z-index: 40; box-shadow: var(--shadow); } .chatbtn[hidden], .chat[hidden] { display: none; }
+  .chat { position: fixed; right: 20px; bottom: 20px; z-index: 40; width: min(390px, calc(100vw - 24px)); height: min(560px, calc(100vh - 40px)); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border-2); border-radius: 12px; box-shadow: var(--shadow); }
+  .chatlog { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; line-height: 1.5; }
+  .cmsg { max-width: 92%; padding: 8px 11px; border-radius: 10px; background: var(--surface-2); overflow-wrap: anywhere; } .cmsg.me { align-self: flex-end; background: var(--accent-soft); }
+  .cmsg.ex { background: none; padding: 0; display: grid; gap: 6px; } .cmsg.ex button { text-align: left; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-2); background: none; color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; } .cmsg.ex button:hover { color: var(--text); border-color: var(--accent); }
+  .cmsg.plan { border: 1px solid var(--border-2); width: 92%; } .cmsg ul { margin: 6px 0; padding-left: 18px; } .cmsg li.no { color: var(--danger); } .cmsg small { color: var(--text-3); } .cbtn { display: flex; gap: 8px; margin-top: 8px; }
+  .chat form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--border); } .chat form input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border-2); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13.5px; }
   .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13px; } .bulk label { display: inline-flex; align-items: center; gap: 7px; }
   .bulk input { width: 64px; height: 28px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--border-2); background: var(--surface); color: var(--text); font: inherit; }
   @media (min-width: 1101px) { .kpi3.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -210,7 +220,7 @@
   .m-rarc { fill: none; stroke-width: 3; stroke-linecap: round; }
   .m-rarc.hi { stroke: var(--working); } .m-rarc.mid { stroke: var(--queue); } .m-rarc.lo { stroke: var(--danger); }
   .m-rcore { stroke: var(--surface); stroke-width: 1.5; }
-  .m-rcore.st-working { fill: var(--working); } .m-rcore.st-tocharge { fill: var(--tocharge); } .m-rcore.st-queue { fill: var(--queue); } .m-rcore.st-charging { fill: var(--charging); }
+  .m-rcore.st-working { fill: var(--working); } .m-rcore.st-tocharge { fill: var(--tocharge); } .m-rcore.st-queue { fill: var(--queue); } .m-rcore.st-charging { fill: var(--charging); } .m-rcore.st-repair { fill: var(--text-3); }
   .m-rid { fill: var(--text); font: 700 10px 'Inter', sans-serif; paint-order: stroke; stroke: var(--map-bg); stroke-width: 3px; }
   svg.noids .m-rid { display: none; }
   .m-sel { fill: none; stroke: var(--accent); stroke-width: 2; }
@@ -466,11 +476,12 @@
     <div class="side-sec">Project</div>
     <button class="nav-btn" data-page="plan"><svg class="i"><use href="#i-chart"/></svg>Plan</button>
     <div class="side-sec">Tools</div>
+    <button class="nav-btn" id="repOpen" title="Take robots out of service for part of the day"><svg class="i"><use href="#i-robot"/></svg>Out of service</button>
     <button class="nav-btn" id="export" title="Download the library, fleet, results and timeline as an Excel file"><svg class="i"><use href="#i-dl"/></svg>Export to Excel</button>
     <button class="nav-btn" id="newDay" title="Start a new random day (new starting batteries and work)"><svg class="i"><use href="#i-dice"/></svg>New random day</button>
     <div class="side-foot">
       <button class="btn ghost" id="themeBtn" style="justify-content:flex-start"><svg class="i"><use href="#i-sun"/></svg><span>Light theme</span></button>
-      <small>Group 9 · Ankara Bilim University<br>Graduation project · v1.4</small>
+      <small>Group 9 · Ankara Bilim University<br>Graduation project · v1.5</small>
     </div>
   </aside>
 
@@ -744,6 +755,29 @@
     </div>
   </div>
 </div>
+<div class="modal" id="repDlg" role="dialog" aria-modal="true" aria-labelledby="repTitle">
+  <div class="card" style="width:min(620px,100%)">
+    <div class="card-h"><div><h3 id="repTitle">Is any robot out of service today?</h3><span class="sub">It gets no tasks and uses no charger in that time, then comes back by itself.</span></div></div>
+    <div class="card-b">
+      <div class="repform">
+        <label>Robot<select id="repRobot" class="flsel"></select></label>
+        <label>From<input id="repFrom" type="time" min="07:00" max="23:00" value="12:00" class="flsel"></label>
+        <label>To<input id="repTo" type="time" min="07:00" max="23:00" value="15:00" class="flsel"></label>
+        <label>Reason<select id="repReason" class="flsel"></select></label>
+        <button class="btn" id="repAdd" type="button">Add</button>
+      </div>
+      <p class="reperr" id="repMsg" role="alert"></p>
+      <div class="rows" id="repList"></div>
+    </div>
+    <div class="foot"><button class="btn" id="repSkip" type="button">Skip</button><button class="btn primary" id="repGo" type="button">Start the day</button></div>
+  </div>
+</div>
+<button class="btn primary chatbtn" id="chatBtn" type="button">AI assistant</button>
+<section class="chat" id="chat" aria-label="AI assistant" hidden>
+  <div class="card-h"><h2>AI assistant</h2><span class="sub" id="chatMode">Built-in commands</span><div class="right"><button class="btn ghost sm" id="chatX" type="button"><svg class="i"><use href="#i-x"/></svg>Close</button></div></div>
+  <div class="chatlog" id="chatLog" aria-live="polite"></div>
+  <form id="chatForm"><input id="chatIn" maxlength="500" autocomplete="off" placeholder="Add 10 robots, move C4 next to S5…" aria-label="Message to the assistant"><button class="btn primary" type="submit">Send</button></form>
+</section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="ptip" id="ptip" role="tooltip"></div>
 
@@ -874,9 +908,12 @@ function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 
 
 const clk = t => String(START_H + Math.floor(Math.min(t, DAY_MIN) / 60)).padStart(2, '0') + ':' + String(Math.floor(Math.min(t, DAY_MIN) % 60)).padStart(2, '0');
 class World {
-  constructor(policyKey, seed, chargers, c4, fleet) {
+  constructor(policyKey, seed, chargers, c4, fleet, repairs = []) {
+    this.repairs = repairs; this.trips = 0; this.repairMin = 0;
     this.key = policyKey; this.pol = POLICIES[policyKey]; this.rand = rng(seed); this.hub = chargers;
-    this.docks = MAP.floors.flatMap((F, f) => [...F.pads.slice(0, chargers).map((pos, i) => ({ f, node: F.hub, pos, name: F.padNames[i], top: false })), ...(c4 ? [{ f, node: F.top, pos: F.topPos, name: F.padNames[3], top: true }] : [])]);
+    /* Hub docks share one queue. A top-up dock, a dock moved out of the hub and an added dock each stand alone (top: true). */
+    this.docks = MAP.floors.flatMap((F, f) => [...F.pads.slice(0, chargers).map((pos, i) => ({ f, node: F.hub, pos, name: F.padNames[i], top: false })), ...(c4 ? [{ f, node: F.top, pos: F.topPos, name: F.padNames[3], top: true, q: F.topQ }] : [])]);
+    if (MAP.unit === 'm') this.docks = [...this.docks.filter(d => !state.dockOff.includes(d.name)).map(d => state.dockMoved[d.name] ? { ...d, ...state.dockMoved[d.name], top: true, q: [1, 0] } : d), ...state.dockAdded.map(d => ({ ...d, top: true, q: [1, 0] }))];
     this.padNodes = this.docks.map(d => d.node);
     this.chargers = this.padNodes.length;
     this.t = 0; this.queue = []; this.pads = new Array(this.chargers).fill(null); this.claim = new Array(this.chargers).fill(null);
@@ -894,7 +931,7 @@ class World {
       return { id, key, f, hub: MAP.floors[f].hub, top: MAP.floors[f].top, model: p.model, lf: key === 'lf300', runtimeMin: s.runtimeH * 60, wh: p.batteryWh || 0, drain: 100 / (s.runtimeH * 60) * load, rate: (s.window[1] - s.window[0]) / s.chargeMin,
                cycles: s.cycles, soc: 85 + this.rand() * 15, soh: 100, state: 'working', node, path: [], dest: MAP.floors[f].hub,
                dwell: Math.floor(this.rand() * 4), pos: NODES[node].slice(), prev: NODES[node].slice(), trace: null, pad: -1,
-               workMin: 0, waitMin: 0, charges: 0, flats: 0, telSoc: null, telState: null, socHist: [], resv: null, eUsed: 0, eChg: 0, cycTop: 0 };
+               workMin: 0, waitMin: 0, repairMin: 0, repair: null, charges: 0, flats: 0, telSoc: null, telState: null, socHist: [], resv: null, eUsed: 0, eChg: 0, cycTop: 0 };
     });
     for (const r of this.robots) r.cycTop = r.soc;
   }
@@ -932,8 +969,11 @@ class World {
   distTo(r, node) { const f = r.path.length ? r.path[0] : r.node; return Math.hypot(NODES[f][0] - r.pos[0], NODES[f][1] - r.pos[1]) + DIST[f][node]; }
   travelMin(r, dest = r.hub) { return Math.ceil(this.distTo(r, dest) / SPEED_UNITS) + 1; }
   minutesLeft(r) { return Math.max(0, (r.soc - FLOOR) / r.drain); }
-  c4Index(f) { return this.docks.findIndex(d => d.f === f && d.top); }
-  c4Free(f) { const i = this.c4Index(f); return i >= 0 && !this.pads[i] && !this.claim[i]; }
+  topAt(f, node) { return this.docks.find(d => d.f === f && d.top && d.node === node); }
+  /* Nearest free stand-alone dock on the robot's floor, or -1. */
+  freeTop(r) { let b = -1; this.docks.forEach((d, i) => { if (d.f === r.f && d.top && !this.pads[i] && !this.claim[i] && (b < 0 || this.distTo(r, d.node) < this.distTo(r, this.docks[b].node))) b = i; }); return b; }
+  freeTops(f) { return this.docks.filter((d, i) => d.f === f && d.top && !this.pads[i] && !this.claim[i]).length; }
+  dockDist(r) { return Math.min(...this.docks.filter(d => d.f === r.f).map(d => this.distTo(r, d.node))); }
   hubFree(f) {
     const free = this.docks.filter((d, i) => d.f === f && !d.top && !this.pads[i]).length, hub = MAP.floors[f].hub;
     const coming = this.robots.filter(x => (x.state === 'toCharger' || x.state === 'waiting') && x.dest === hub).length;
@@ -946,12 +986,12 @@ class World {
   }
   /* Simple, Smart and AI: use the C4 dock when it is free and closer than the hub (AI also when the hub is full). */
   pickDock(r) {
-    if (!this.c4Free(r.f)) return r.hub;
-    const closer = this.distTo(r, r.top) < this.distTo(r, r.hub);
-    if (closer || (this.pol.predictive && this.hubFree(r.f) <= 0)) { this.claim[this.c4Index(r.f)] = r; return r.top; }
+    const i = this.freeTop(r); if (i < 0) return r.hub;
+    const d = this.docks[i], closer = this.distTo(r, d.node) < this.distTo(r, r.hub);
+    if (closer || (this.pol.predictive && this.hubFree(r.f) <= 0)) { this.claim[i] = r; return d.node; }
     return r.hub;
   }
-  send(r, why) { const d = this.pickDock(r); this.goCharge(r, `${r.id} → ${d === r.top ? MAP.floors[r.f].padNames[3] : 'hub'} (${Math.round(r.soc)}%${why ? ', ' + why : ''})`, d); }
+  send(r, why) { const d = this.pickDock(r), c = this.claim.indexOf(r); this.goCharge(r, `${r.id} → ${c >= 0 ? this.docks[c].name : 'hub'} (${Math.round(r.soc)}%${why ? ', ' + why : ''})`, d); }
   /* Cooperative rule: book the latest free slot that lets the robot arrive near 30%, never later than 20%.
      If no slot fits, a robot with plenty of battery left gives up its slot (negotiation). Every booking is broadcast. */
   book(r) {
@@ -1006,19 +1046,35 @@ class World {
     return waiting.some(q => this.minutesLeft(q) < 8) ? 65 : 80;
   }
 
+  /* Out-of-service windows: the robot leaves service at the start time (its trip waits), frees its dock, queue place and booking,
+     and comes back by itself at the end time. A battery change gives a new, full battery. */
+  serviceCheck(r) {
+    const win = this.repairs.find(x => x.robot === r.id && x.start <= this.t && this.t < x.end);
+    if (win && r.state !== 'repair') {
+      if (r.pad >= 0) { this.pads[r.pad] = null; r.pad = -1; r.pos = NODES[r.node].slice(); r.prev = r.pos.slice(); }
+      this.queue = this.queue.filter(q => q !== r); this.releaseClaim(r); this.releaseResv(r);
+      r.state = 'repair'; r.repair = win; this.msgCtl++; this.note(`${r.id} out of service until ${clk(win.end)} (${REASONS[win.reason].toLowerCase()})`);
+    } else if (!win && r.state === 'repair') {
+      if (r.repair.reason === 'battery' && this.t >= r.repair.end) { r.soc = 100; r.soh = 100; }
+      r.cycTop = r.soc; r.state = 'working'; r.repair = null; this.msgCtl++; this.note(`${r.id} back in service`);
+    }
+    if (r.state === 'repair') { r.repairMin++; this.repairMin++; }
+  }
+
   step() {
     if (this.t >= DAY_MIN) return;
     const P = this.pol, R = this.robots, N = R.length;
     for (const r of R) { r.prev = r.pos.slice(); r.trace = null; }
+    if (this.repairs.length || this.repairMin) for (const r of R) this.serviceCheck(r);
     let working = R.filter(r => r.state === 'working').length;
     if (P.predictive) {
       for (const r of R) {
         if (r.state !== 'working') continue;
-        const ml = this.minutesLeft(r), tr = Math.min(this.distTo(r, r.hub), this.c4Index(r.f) >= 0 ? this.distTo(r, r.top) : Infinity) / SPEED_UNITS;
+        const ml = this.minutesLeft(r), tr = this.dockDist(r) / SPEED_UNITS;
         if (ml <= tr * 1.3 + Math.max(2, 0.08 * r.runtimeMin)) { this.send(r, `${Math.round(ml)} min left`); working--; this.aiDec++; }
       }
       for (let f = 0; f < MAP.floors.length; f++) {
-        let free = Math.max(0, this.hubFree(f)) + (this.c4Free(f) ? 1 : 0);
+        let free = Math.max(0, this.hubFree(f)) + this.freeTops(f);
         if (!free) continue;
         const cands = R.filter(r => r.f === f && r.state === 'working' && r.soc < 50 && this.minutesLeft(r) < 120).sort((a, b) => this.minutesLeft(a) - this.minutesLeft(b));
         for (const r of cands) {
@@ -1039,7 +1095,7 @@ class World {
         const need = r.soc <= P.goAt;
         let opp = false;
         if (P.oppBelow !== null && r.soc < P.oppBelow) {
-          const busy = R.filter(x => x.f === r.f && x.state !== 'working').length;
+          const busy = R.filter(x => x.f === r.f && x.state !== 'working' && x.state !== 'repair').length;
           opp = busy < this.docks.filter(d => d.f === r.f).length && (working - 1) / N >= P.minWorkRatio;
         }
         if (need || opp) { this.send(r, need ? '' : 'early charge'); working--; }
@@ -1053,10 +1109,12 @@ class World {
           if (r.dwell > 0) r.dwell--;
           else { const opts = STATIONS.filter(s => s.floor === r.f && s.node !== r.node), st = opts[Math.floor(this.rand() * opts.length)]; r.path = bfs(r.node, st.node); r.dwell = 1 + Math.floor(this.rand() * 4); }
         }
+        const going = r.path.length > 0;
         this.moveAlong(r, SPEED_UNITS); r.soc -= r.drain; this.wear(r, r.drain, false); this.workMin++; r.workMin++;
+        if (going && !r.path.length) this.trips++;
       } else if (r.state === 'toCharger') {
         this.moveAlong(r, SPEED_UNITS); r.soc -= r.drain; this.wear(r, r.drain, false);
-        if (!r.path.length) { r.state = 'waiting'; this.queue.push(r); this.note(`${r.id} ${r.resv ? `arrived for ${this.padName(r.resv.pad)}` : r.dest === r.top ? `arrived at ${MAP.floors[r.f].padNames[3]}` : 'joined the charging queue'}`); }
+        if (!r.path.length) { r.state = 'waiting'; this.queue.push(r); this.note(`${r.id} ${r.resv ? `arrived for ${this.padName(r.resv.pad)}` : this.topAt(r.f, r.dest) ? `arrived at ${this.topAt(r.f, r.dest).name}` : 'joined the charging queue'}`); }
       } else if (r.state === 'waiting') {
         r.soc -= r.drain * 0.05; this.waitMin++; r.waitMin++;
       } else if (r.state === 'charging') {
@@ -1117,7 +1175,7 @@ class World {
 /* ======================= STATE & STORAGE ======================= */
 const STORE = 'abuFleetTwin11';
 const state = { seed: 7, chargers: 3, c4: true, view: 'smart', speed: 15, running: false, simT: 0, selected: null, fleet: DEFAULT_FLEET.slice(),
-                customCount: 0, map: 'plans', floor: 0, page: 'live', dock: 'fleet', sort: { key: 'id', dir: 1 }, theme: 'dark' };
+                customCount: 0, map: 'plans', floor: 0, repairs: [], tasks: 0, dockOff: [], dockMoved: {}, dockAdded: [], asked: false, page: 'live', dock: 'fleet', sort: { key: 'id', dir: 1 }, theme: 'dark' };
 try {
   const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
   if (saved) {
@@ -1125,6 +1183,9 @@ try {
     state.customCount = saved.customCount || 0;
     if (Array.isArray(saved.fleet)) { const ok = saved.fleet.filter(([, k]) => PROFILES[k] && PROFILES[k].sim); if (ok.length) state.fleet = ok.slice(0, MAX_ROBOTS).map(([id, k, f], i) => [id, k, f === 0 || f === 1 ? f : i % 2]); }
     if (saved.map === 'kroki') state.map = 'kroki';
+    if (Array.isArray(saved.repairs)) state.repairs = saved.repairs.filter(x => x && x.end > x.start && state.fleet.some(([id]) => id === x.robot));
+    if (saved.docks) for (const k of ['dockOff', 'dockMoved', 'dockAdded']) if (saved.docks[k]) state[k] = saved.docks[k];
+    state.tasks = +saved.tasks || 0;
     if (saved.chargers) state.chargers = Math.min(MAX_HUB, saved.chargers);
     if (typeof saved.c4 === 'boolean') state.c4 = saved.c4;
     if (saved.theme === 'light' || saved.theme === 'dark') state.theme = saved.theme;
@@ -1134,14 +1195,14 @@ if (!PLANS) state.map = 'kroki';
 function save() {
   try {
     const custom = {}; for (const [k, p] of Object.entries(PROFILES)) if (p.custom) custom[k] = p;
-    localStorage.setItem(STORE, JSON.stringify({ fleet: state.fleet, custom, customCount: state.customCount, chargers: state.chargers, c4: state.c4, theme: state.theme, map: state.map }));
+    localStorage.setItem(STORE, JSON.stringify({ fleet: state.fleet, custom, customCount: state.customCount, chargers: state.chargers, c4: state.c4, theme: state.theme, map: state.map, repairs: state.repairs, tasks: state.tasks, docks: { dockOff: state.dockOff, dockMoved: state.dockMoved, dockAdded: state.dockAdded } }));
   } catch (e) { /* ignore */ }
 }
 
 const $ = id => document.getElementById(id);
-const STATE_NAME = { working: 'Working', toCharger: 'To charger', waiting: 'In queue', charging: 'Charging' };
-const ST = { working: 'st-working', toCharger: 'st-tocharge', waiting: 'st-queue', charging: 'st-charging' };
-const STATE_VAR = { working: '--working', toCharger: '--tocharge', waiting: '--queue', charging: '--charging' };
+const STATE_NAME = { working: 'Working', toCharger: 'To charger', waiting: 'In queue', charging: 'Charging', repair: 'Out of service' };
+const ST = { working: 'st-working', toCharger: 'st-tocharge', waiting: 'st-queue', charging: 'st-charging', repair: 'st-repair' };
+const STATE_VAR = { working: '--working', toCharger: '--tocharge', waiting: '--queue', charging: '--charging', repair: '--text-3' };
 const RULE_VAR = { baseline: '--rule-simple', smart: '--accent', coop: '--coop', ai: '--ai' };
 /* Each rule keeps one line style everywhere, so lines stay readable without colour: Simple dashed, Smart solid, Cooperative dotted. */
 const RULE_DASH = { baseline: [6, 4], smart: [], coop: [1.5, 3.5], ai: [9, 3, 2, 3] };
@@ -1161,7 +1222,9 @@ let worlds, trails = {}, lastKey = '';
 function reset() {
   if (MAP.key !== state.map) loadMap(state.map);
   if (state.floor >= MAP.floors.length) state.floor = 0;
-  worlds = {}; for (const k of RULES) worlds[k] = new World(k, state.seed, state.chargers, state.c4, state.fleet);
+  state.repairs = state.repairs.filter(x => state.fleet.some(([id]) => id === x.robot));
+  worlds = {}; for (const k of RULES) worlds[k] = new World(k, state.seed, state.chargers, state.c4, state.fleet, state.repairs);
+  state.asked = false;
   state.simT = 0; state.running = false; $('dialog').classList.remove('open'); state.estop = false; applyEstop();
   if (state.selected && !state.fleet.some(([id]) => id === state.selected)) state.selected = null;
   $('chCount').textContent = state.chargers; $('c4').checked = state.c4;
@@ -1205,7 +1268,7 @@ $('estop').onclick = () => {
   else { for (const k of RULES) worlds[k].note('E-stop released'); toast('E-stop released. Press Start to continue.'); }
   applyEstop(); setPlay(); lastKey = '';
 };
-$('play').onclick = () => { if (state.estop) { toast('E-stop is active. Press Release first.', false); return; } if (worlds.smart.t >= DAY_MIN) reset(); state.running = !state.running; setPlay(); };
+$('play').onclick = () => { if (state.estop) { toast('E-stop is active. Press Release first.', false); return; } if (worlds.smart.t >= DAY_MIN) reset(); if (!state.running && state.simT === 0 && !state.asked) { openRepairs(true); return; } state.running = !state.running; setPlay(); };
 $('speed').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.speed = +b.dataset.speed; for (const x of $('speed').children) x.setAttribute('aria-pressed', x === b); };
 const POLICY_INFO = {
   baseline: 'Works until 20%, drives to a dock, waits first come, first served and charges to 100%. Easy to explain, but robots drain together and the docks jam.',
@@ -1240,7 +1303,7 @@ $('chPlus').onclick = () => { if (state.chargers < MAX_HUB) { state.chargers++; 
 $('c4').onchange = e => { state.c4 = e.target.checked; save(); reset(); toast(`Top-up dock ${state.c4 ? 'on' : 'off'}. A new day has started.`); };
 /* Restart: same day (same robots, same starting batteries), back to 07:00, all three rules from zero. */
 $('restart').onclick = () => { reset(); toast('Day restarted from 07:00. Press Start.'); };
-const newDay = () => { state.seed = Math.floor(Math.random() * 1e6); reset(); toast('New random day ready. Press Start.'); };
+const newDay = () => { state.repairs = []; save(); state.seed = Math.floor(Math.random() * 1e6); reset(); toast('New random day ready. Press Start.'); };
 $('newDay').onclick = newDay; $('dlgNew').onclick = newDay;
 $('dlgClose').onclick = () => $('dialog').classList.remove('open');
 $('dlgAnalytics').onclick = () => { $('dialog').classList.remove('open'); showPage('analytics'); };
@@ -1271,7 +1334,7 @@ window.addEventListener('keydown', e => {
   if ((e.key === 'r' || e.key === 'R') && !e.metaKey && !e.ctrlKey) $('restart').click();
   if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey) setMapMode(!state.mapMode);
   if (e.key === 'Escape' && state.mapMode) { setMapMode(false); return; }
-  if (e.key === 'Escape') { if ($('dialog').classList.contains('open')) $('dialog').classList.remove('open'); else selectRobot(null); }
+  if (e.key === 'Escape') { if ($('repDlg').classList.contains('open')) closeRepairs(); else if ($('dialog').classList.contains('open')) $('dialog').classList.remove('open'); else selectRobot(null); }
 });
 
 /* ======================= FLEET EDITING ======================= */
@@ -1467,11 +1530,12 @@ function buildMap() {
 function robotDrawPos(w, r, frac) {
   if (r.state === 'charging') return padPos(r.pad);
   if (r.state === 'waiting') {
-    if (r.node === r.top) {
-      const F = MAP.floors[r.f], k = w.queue.filter(q => q.node === r.top).indexOf(r), d = 26 + k * 24;
-      return F.topQ0 ? [F.topPos[0] + d, F.topPos[1] + 6] : [NODES[r.top][0] + F.topQ[0] * d, NODES[r.top][1] + F.topQ[1] * d];
+    const td = w.topAt(r.f, r.node);
+    if (td) {
+      const F = MAP.floors[r.f], k = w.queue.filter(q => q.f === r.f && q.node === r.node).indexOf(r), d = 26 + k * 24;
+      return F.topQ0 ? [F.topPos[0] + d, F.topPos[1] + 6] : [NODES[r.node][0] + td.q[0] * d, NODES[r.node][1] + td.q[1] * d];
     }
-    const line = w.queue.filter(q => q.f === r.f && q.node !== r.top);
+    const line = w.queue.filter(q => q.f === r.f && !w.topAt(q.f, q.node));
     return queuePos(line.indexOf(r), line.length);
   }
   const tr = r.trace;   /* follow the corners the robot passed during this minute */
@@ -1538,7 +1602,7 @@ function updateTip() {
     const r = w.robots.find(x => x.id === tipState.id); if (!r) return hideTip();
     t.innerHTML = `<div class="row"><b>${esc(r.id)}</b><span class="mut">${esc(r.model)}</span></div>
       <div class="row"><span>Battery</span><b style="color:${socVar(r.soc)}">${r.soc.toFixed(1)}%</b></div>
-      <div class="row"><span>State</span><span class="${ST[r.state]}">${STATE_NAME[r.state]}</span></div>
+      <div class="row"><span>State</span><span class="${ST[r.state]}">${STATE_NAME[r.state]}</span></div>${robotRepairs(r.id).map(x => `<div class="row"><span>Out of service</span><span>${fmtClock(x.start)}–${fmtClock(x.end)}</span></div>`).join('')}
       ${r.lf ? `<div class="row"><span>Pack voltage</span><b>${lfVolts(r.soc).toFixed(2)} V</b></div>` : ''}
       <div class="row"><span>Work left</span><span>${fmtDur(w.minutesLeft(r))}</span></div>
       <div class="row"><span>Health</span><span>${r.soh.toFixed(2)}%</span></div>
@@ -1662,7 +1726,8 @@ function renderInspector() {
     if (r.state === 'working') next = r.resv ? `<div><small>Leaves for charging in</small><b>${fmtDur(r.resv.depart - w.t)}</b></div>` : `<div><small>Next charge in about</small><b>${fmtDur((r.soc - P.goAt) / r.drain)}</b></div>`;
     else if (r.state === 'charging') next = `<div><small>Charged to ${w.chargeTarget(r)}% in</small><b>${fmtDur(etaCharge(r, P))}</b></div>`;
     else if (r.state === 'waiting') next = `<div><small>Queue position</small><b>#${w.queue.indexOf(r) + 1} of ${w.queue.length}</b></div>`;
-    else next = `<div><small>Heading to</small><b>${r.dest === r.top ? 'Dock ' + MAP.floors[r.f].padNames[3] : 'Charging hub'}</b></div>`;
+    else if (r.state === 'repair') next = `<div><small>Back in service at</small><b>${fmtClock(r.repair.end)}</b></div>`;
+    else next = `<div><small>Heading to</small><b>${w.topAt(r.f, r.dest) ? 'Dock ' + w.topAt(r.f, r.dest).name : 'Charging hub'}</b></div>`;
     $('insp').innerHTML = `
       <div class="ins-head"><span class="rbadge ${ST[r.state]}">${esc(r.id)}</span><div><b>${esc(r.id)} · ${esc(r.model)}</b><small>${esc(PROFILES[r.key].type)}${MAP.floors.length > 1 ? ' · ' + MAP.floors[r.f].name : ''}</small></div></div>
       <div><span class="pill ${ST[r.state]}">${STATE_NAME[r.state]}</span></div>
@@ -1673,11 +1738,12 @@ function renderInspector() {
         <div><small>Energy used today</small><b>${(r.eUsed / 1000).toFixed(2)} kWh</b></div><div><small>Battery capacity</small><b>${r.wh ? fmtN(r.wh) + ' Wh' : '–'}</b></div></div>
       ${r.resv ? `<div class="resv">Booked <b>${w.padName(r.resv.pad)}</b>, ${fmtClock(r.resv.start)}–${fmtClock(r.resv.end)}${r.state === 'working' ? ` · leaves at <b>${fmtClock(r.resv.depart)}</b>` : ''}</div>`
         : (P.order === 'reserve' && r.state === 'working' ? `<div class="resv">No booking yet · plans its charge below ${P.planAt}%</div>` : '')}
+      ${robotRepairs(r.id).length ? `<div class="resv">Out of service: <b>${robotRepairs(r.id).map(repairText).join('<br>')}</b></div>` : ''}
       <div><div class="sec-title"><span>Battery today</span></div>${socChart(r, P)}</div>`;
     return;
   }
   $('inspTitle').textContent = 'Fleet overview';
-  const cnt = { working: 0, toCharger: 0, waiting: 0, charging: 0 }; for (const x of w.robots) cnt[x.state]++;
+  const cnt = { working: 0, toCharger: 0, waiting: 0, charging: 0, repair: 0 }; for (const x of w.robots) cnt[x.state]++;
   const N = w.robots.length;
   const bar = Object.keys(cnt).map(k => `<i style="flex-grow:${cnt[k]};background:var(${STATE_VAR[k]})"></i>`).join('');
   const leg = Object.keys(cnt).map(k => `<span><i class="dot" style="background:var(${STATE_VAR[k]})"></i>${STATE_NAME[k]}<b>${cnt[k]}</b></span>`).join('');
@@ -1817,7 +1883,7 @@ function render(frac) {
     e.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${sc})`);
     e.arc.setAttribute('stroke-dasharray', `${r.soc.toFixed(1)} 100`); e.arc.setAttribute('class', 'm-rarc ' + socClass(r.soc));
     e.core.setAttribute('class', 'm-rcore ' + ST[r.state]);
-    const lowOn = r.soc < 20 && r.state !== 'charging'; if (e.low.classList.contains('on') !== lowOn) e.low.classList.toggle('on', lowOn);
+    const lowOn = r.soc < 20 && r.state !== 'charging' && r.state !== 'repair'; if (e.low.classList.contains('on') !== lowOn) e.low.classList.toggle('on', lowOn);
     e.sel.setAttribute('opacity', state.selected === r.id ? 1 : 0); e.g.classList.toggle('sel', state.selected === r.id);
     const tr = trails[r.id] || (trails[r.id] = []);
     if (r.state === 'working' || r.state === 'toCharger') {
@@ -1855,6 +1921,8 @@ function summaryRows() {
     row('Queue waiting, whole fleet (min)', w => w.waitMin, 'low'),
     row('Fewest robots working at once', w => w.minWorking, 'high'),
     row('Robots that ran flat', w => w.flat, 'low'),
+    row('Station trips done', w => w.trips, 'high'),
+    row('Out of service, planned (min)', w => w.repairMin, ''),
     row('Charges started', w => w.charges(), ''),
     row('Dock utilisation (%)', w => +w.utilization().toFixed(1), ''),
     row('Health lost per 1,000 working h (%)', w => +w.healthLossPerKh().toFixed(3), 'low'),
@@ -1965,7 +2033,7 @@ function endOfDay() {
   state.running = false; setPlay(); renderResultHero();
   $('dlgSave').disabled = false; $('dlgSave').textContent = 'Save this day'; $('dlgSaveName').value = '';
   $('dlgTable').innerHTML = `<thead><tr><th>Measure</th>${RULES.map(k => `<th class="r">${POLICIES[k].short}</th>`).join('')}</tr></thead><tbody>` +
-    summaryRows().slice(0, 11).map(r => { const vals = r.slice(1, RULES.length + 1), win = winners(vals, r[RULES.length + 1]);
+    summaryRows().slice(0, 13).map(r => { const vals = r.slice(1, RULES.length + 1), win = winners(vals, r[RULES.length + 1]);
       return `<tr><td>${r[0]}</td>${vals.map((v, i) => `<td class="r${win[i] ? ' win' : ''}">${v.toLocaleString('en-US')}</td>`).join('')}</tr>`; }).join('') + '</tbody>';
   $('dialog').classList.add('open'); $('dlgNew').focus();
 }
@@ -2001,6 +2069,268 @@ function exportExcel() {
   } catch (e) { toast('Your browser blocked the download here. Open the published site to export.', false); }
 }
 
+/* ======================= OUT OF SERVICE (repair windows) ======================= */
+/* state.repairs = [{ robot, start, end, reason }], start/end in minutes after 07:00. All four worlds read this same list,
+   so a window added during the day works at once. Emir's repairs table: robot id, start time, duration (end - start), reason. */
+const REASONS = { check: 'Check-up', motor: 'Motor', battery: 'Battery change', other: 'Other' };
+const parseClock = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s).trim()); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] - START_H * 60 : NaN; };
+/* Returns '' when the window is fine, otherwise the reason it is not. */
+function repairError(robot, from, to) {
+  const a = parseClock(from), b = parseClock(to);
+  if (!state.fleet.some(([id]) => id === robot)) return `There is no robot ${robot}.`;
+  if (Number.isNaN(a) || Number.isNaN(b)) return 'Enter a start and an end time.';
+  if (a < 0 || b > DAY_MIN) return 'The day runs from 07:00 to 23:00.';
+  if (b <= a) return 'The end must be after the start.';
+  if (b <= worlds.smart.t) return 'That time has already passed today.';
+  if (state.repairs.some(x => x.robot === robot && a < x.end && b > x.start)) return `${robot} already has a window at that time.`;
+  return '';
+}
+function setRepair(robot, from, to, reason = 'check') {
+  const err = repairError(robot, from, to); if (err) return { ok: false, reason: err };
+  state.repairs.push({ robot, start: parseClock(from), end: parseClock(to), reason: REASONS[reason] ? reason : 'other' });
+  state.repairs.sort((x, y) => x.start - y.start); save(); lastKey = ''; return { ok: true, reason: '' };
+}
+function clearRepair(i) { state.repairs.splice(i, 1); save(); lastKey = ''; }
+const repairText = x => `${fmtClock(x.start)}–${fmtClock(x.end)} · ${REASONS[x.reason]}`;
+const robotRepairs = id => state.repairs.filter(x => x.robot === id);
+
+let repStarting = false;
+/* Start of day: Emir's health warning comes first, then this question. starting = opened by the Start button. */
+function openRepairs(starting) {
+  repStarting = starting; $('repTitle').textContent = starting ? 'Is any robot out of service today?' : 'Out of service';
+  $('repSkip').textContent = starting ? 'Skip' : 'Close'; $('repGo').hidden = !starting; $('repMsg').textContent = '';
+  $('repRobot').innerHTML = state.fleet.map(([id, k]) => `<option value="${esc(id)}">${esc(id)} · ${esc(PROFILES[k].model)}</option>`).join('');
+  $('repReason').innerHTML = Object.entries(REASONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  renderRepairs(); $('repDlg').classList.add('open'); $('repRobot').focus();
+}
+function closeRepairs() { $('repDlg').classList.remove('open'); }
+function renderRepairs() {
+  $('repList').innerHTML = state.repairs.length ? state.repairs.map((x, i) => `<div class="srow"><b>${esc(x.robot)}</b><span>${repairText(x)}</span><button class="btn sm" data-repdel="${i}" style="margin-left:auto">Remove</button></div>`).join('')
+    : '<div class="srow"><span class="muted">Every robot is in service</span></div>';
+  $('repSkip').hidden = repStarting && state.repairs.length > 0;
+}
+$('repList').onclick = e => { const b = e.target.closest('[data-repdel]'); if (b) { clearRepair(+b.dataset.repdel); renderRepairs(); } };
+$('repAdd').onclick = () => {
+  const r = setRepair($('repRobot').value, $('repFrom').value, $('repTo').value, $('repReason').value);
+  $('repMsg').textContent = r.reason; renderRepairs();
+};
+function startDay() { closeRepairs(); state.asked = true; state.running = true; setPlay(); }
+$('repSkip').onclick = () => { if (repStarting) startDay(); else closeRepairs(); };
+$('repGo').onclick = startDay;
+$('repOpen').onclick = () => openRepairs(false);
+
+/* ======================= DOCKS AND SCENARIOS ======================= */
+const stationOf = id => STATIONS.find(s => s.id === String(id || '').toUpperCase());
+const dockNow = id => worlds.smart.docks.find(d => d.name === String(id || '').toUpperCase());
+/* Nearest free spot for a dock beside a point of the path network; null when there is none. */
+function spotNear(floor, node, skip) {
+  if (MAP.unit !== 'm') return null;
+  const [cx, cy] = [NODES[node][0] / PX_M, PLANS.height - NODES[node][1] / PX_M];
+  const others = worlds.smart.docks.filter(d => d.f === floor && d.name !== skip).map(d => [d.pos[0] / PX_M, PLANS.height - d.pos[1] / PX_M]);
+  for (let r = 1.2; r <= 5; r += 0.4) for (let k = 0; k < 16; k++) {
+    const x = cx + r * Math.cos(k * Math.PI / 8), y = cy + r * Math.sin(k * Math.PI / 8);
+    if (isFree(floor, x, y, 0.6).ok && others.every(o => Math.hypot(o[0] - x, o[1] - y) >= 1.9)) return [mx(x), my(y)];
+  }
+  return null;
+}
+const snapshot = () => JSON.parse(JSON.stringify({ map: state.map, fleet: state.fleet, chargers: state.chargers, c4: state.c4, dockOff: state.dockOff, dockMoved: state.dockMoved, dockAdded: state.dockAdded, repairs: state.repairs, tasks: state.tasks }));
+const SCEN_KEY = 'abuFleetTwinScenarios';
+function scenarios() { try { return JSON.parse(localStorage.getItem(SCEN_KEY) || '{}') || {}; } catch (e) { return {}; } }
+/* Kept in this browser until Emir's saveScenario / loadScenario write to Supabase. */
+function saveScenario(name) { try { const all = scenarios(); all[name] = snapshot(); localStorage.setItem(SCEN_KEY, JSON.stringify(all)); return true; } catch (e) { return false; } }
+const findScenario = name => Object.keys(scenarios()).find(k => k.toLowerCase() === String(name || '').toLowerCase());
+
+/* ======================= AI ASSISTANT ======================= */
+/* Every change goes through this one table: check() says why something is not possible, text() is shown before Apply, run() does it.
+   live: true means the running day does not have to restart. The model and the built-in commands both produce [{ type, ...args }]. */
+const int = (v, lo, hi) => Number.isInteger(+v) && +v >= lo && +v <= hi;
+const floorIx = v => v === 0 || v === '0' || v === 'entrance' ? 0 : v === 1 || v === '1' || v === 'upper' ? 1 : 'both';
+const floorTxt = v => MAP.floors.length < 2 ? '' : floorIx(v) === 'both' ? ' on both floors' : ` on the ${MAP.floors[floorIx(v)].name.toLowerCase()}`;
+const onPlans = () => MAP.unit === 'm' ? '' : 'Docks can be moved on the real plans only. Choose "Real plans" above the map.';
+const hubLeft = (f, id) => worlds.smart.docks.filter(d => d.f === f && !d.top && d.name !== id).length;
+const nearOk = a => onPlans() || (stationOf(a.near) ? (spotNear(stationOf(a.near).floor, stationOf(a.near).node, a.id) ? '' : `There is no free spot next to ${a.near}.`) : `There is no station ${a.near || ''}.`);
+const ACTIONS = {
+  addRobots: { check: a => !PROFILES[a.model] ? 'I do not know that robot model.' : !int(a.count, 1, MAX_ROBOTS) ? `Choose 1 to ${MAX_ROBOTS} robots.` : '',
+    text: a => `Add ${a.count} × ${PROFILES[a.model].model}${floorTxt(a.floor)}`,
+    run: a => { for (let i = 0; i < +a.count && state.fleet.length < MAX_ROBOTS; i++) { const f = floorIx(a.floor); state.fleet.push([nextId(a.model), a.model, f === 'both' ? i % 2 : f]); } } },
+  setRobotCount: { check: a => int(a.count, 1, MAX_ROBOTS) ? '' : `Choose 1 to ${MAX_ROBOTS} robots.`, text: a => `Change the fleet to ${a.count} robots, same mix of models`, run: a => { state.fleet = scaleFleet(+a.count); } },
+  removeRobot: { check: a => !state.fleet.some(([id]) => id === a.robot) ? `There is no robot ${a.robot}.` : state.fleet.length < 2 ? 'Keep at least one robot.' : '', text: a => `Remove robot ${a.robot}`, run: a => { if (state.fleet.length > 1) state.fleet = state.fleet.filter(([id]) => id !== a.robot); } },
+  moveRobot: { check: a => !state.fleet.some(([id]) => id === a.robot) ? `There is no robot ${a.robot}.` : MAP.floors.length < 2 || floorIx(a.floor) === 'both' ? 'Say which floor: entrance or upper.' : '', text: a => `Move ${a.robot} to the ${MAP.floors[floorIx(a.floor)].name.toLowerCase()}`, run: a => { state.fleet.find(([id]) => id === a.robot)[2] = floorIx(a.floor); } },
+  setDocksPerFloor: { check: a => int(a.count, 1, MAX_HUB) ? '' : `Each hub holds 1 to ${MAX_HUB} docks.`, text: a => `Use ${a.count} hub dock${+a.count > 1 ? 's' : ''} per floor`, run: a => { state.chargers = +a.count; state.dockOff = state.dockOff.filter(n => !MAP.floors.some(F => F.padNames.slice(0, 3).includes(n))); } },
+  setTopUpDocks: { check: () => '', text: a => `Turn the top-up docks ${a.on ? 'on' : 'off'}`, run: a => { state.c4 = !!a.on; } },
+  addCharger: { check: a => nearOk(a), text: a => `Add a dock next to ${a.near} (${stationOf(a.near).name})`,
+    run: a => { const s = stationOf(a.near), pos = spotNear(s.floor, s.node); if (pos) { let n = 9; while (state.dockAdded.some(d => d.name === 'C' + n)) n++; state.dockAdded.push({ name: 'C' + n, f: s.floor, node: s.node, pos }); } } },
+  moveCharger: { check: a => { const d = dockNow(a.id), e = onPlans(); if (e) return e; if (!d) return `There is no dock ${a.id} right now.`; const s = stationOf(a.near); if (s && s.floor !== d.f) return `${d.name} and ${s.id} are on different floors.`; if (!d.top && !hubLeft(d.f, d.name)) return `${d.name} is the last dock in that hub, so it has to stay.`; return nearOk({ ...a, id: d.name }); },
+    text: a => `Move ${a.id} next to ${a.near} (${stationOf(a.near).name})`,
+    run: a => { const s = stationOf(a.near), pos = spotNear(s.floor, s.node, a.id), own = state.dockAdded.find(d => d.name === a.id); if (!pos) return; if (own) { own.node = s.node; own.pos = pos; } else state.dockMoved[a.id] = { node: s.node, pos }; } },
+  removeCharger: { check: a => { const d = dockNow(a.id); return !d ? `There is no dock ${a.id} right now.` : !d.top && !hubLeft(d.f, d.name) ? `${d.name} is the last dock in that hub, so it has to stay.` : ''; }, text: a => `Remove dock ${a.id}`,
+    run: a => { const d = dockNow(a.id); if (d && !d.top && !MAP.floors[d.f].padNames.slice(0, state.chargers).some(n => n !== a.id && !state.dockOff.includes(n) && !state.dockMoved[n])) return; if (state.dockAdded.some(x => x.name === a.id)) state.dockAdded = state.dockAdded.filter(x => x.name !== a.id); else if (!state.dockOff.includes(a.id)) state.dockOff.push(a.id); } },
+  resetDocks: { check: () => '', text: () => 'Put all docks back to the default', run: () => { state.chargers = 3; state.c4 = true; state.dockOff = []; state.dockMoved = {}; state.dockAdded = []; } },
+  addTasks: { live: true, check: a => int(a.count, 1, 5000) ? '' : 'Choose 1 to 5,000 tasks.', text: a => `Add ${fmtN(a.count)} ${a.kind || 'delivery'} task${+a.count > 1 ? 's' : ''} to the list`, run: a => { state.tasks += +a.count; } },
+  clearTasks: { live: true, check: () => '', text: () => 'Empty the task list', run: () => { state.tasks = 0; } },
+  setRepair: { live: true, check: a => repairError(a.robot, a.from, a.to), text: a => `${a.robot} out of service ${a.from}–${a.to} (${REASONS[a.reason] || REASONS.check})`, run: a => { setRepair(a.robot, a.from, a.to, a.reason); } },
+  clearRepairs: { live: true, check: () => '', text: a => a.robot ? `Put ${a.robot} back in service` : 'Put every robot back in service', run: a => { for (let i = state.repairs.length - 1; i >= 0; i--) if (!a.robot || state.repairs[i].robot === a.robot) state.repairs.splice(i, 1); } },
+  setPolicy: { live: true, check: a => POLICIES[a.policy] ? '' : 'Choose Simple, Smart, Cooperative or AI.', text: a => `Show the ${POLICIES[a.policy].name}`, run: a => { $('policy').querySelector(`[data-policy="${a.policy}"]`).click(); } },
+  saveScenario: { live: true, check: a => a.name ? '' : 'Give the scenario a name.', text: a => `Save this setup as "${a.name}"`, run: a => { if (!saveScenario(String(a.name).slice(0, 40))) toast('Could not save in this browser.', false); } },
+  loadScenario: { check: a => findScenario(a.name) ? '' : `There is no saved scenario "${a.name || ''}".${Object.keys(scenarios()).length ? ' Saved: ' + Object.keys(scenarios()).join(', ') + '.' : ''}`, text: a => `Load the scenario "${findScenario(a.name)}"`, run: a => { const s = scenarios()[findScenario(a.name)]; if (s) Object.assign(state, s); } },
+  start: { live: true, check: () => '', text: () => 'Start the day', run: () => {} },
+};
+/* The current fleet, made bigger or smaller with the same mix of models and floors. */
+function scaleFleet(n) {
+  const groups = {}; for (const r of state.fleet) (groups[r[1] + '|' + r[2]] ||= []).push(r);
+  const lists = Object.values(groups), mix = []; for (let i = 0; mix.length < state.fleet.length; i++) for (const g of lists) if (g[i]) mix.push(g[i]);
+  const out = [], used = new Set();
+  for (let i = 0; i < n; i++) { const [id0, k, f] = mix[i % mix.length]; let id = id0; if (i >= mix.length) { let m = 1; while (used.has(PROFILES[k].prefix + m)) m++; id = PROFILES[k].prefix + m; } used.add(id); out.push([id, k, f]); }
+  return out;
+}
+function simulate(fleet, seed = state.seed) { const w = new World(state.view, seed, state.chargers, state.c4, fleet, []); while (w.t < DAY_MIN) w.step(); return w; }
+/* Smallest fleet that finishes `tasks` station trips by 23:00 on three different random days. Floors are solved one by one,
+   because robots stay on their floor. One task = one trip to a task station until Öykü's task list replaces it. */
+function minRobots(tasks) {
+  const nF = MAP.floors.length, parts = [], seeds = [state.seed, state.seed + 1, state.seed + 2];
+  for (let f = 0; f < nF; f++) {
+    const need = nF === 1 ? tasks : f ? Math.floor(tasks / 2) : Math.ceil(tasks / 2), base = state.fleet.filter(x => nF === 1 || x[2] === f).map(x => x[1]);
+    const models = base.length ? base : state.fleet.map(x => x[1]), kinds = [...new Set(models)];
+    const mix = []; for (let i = 0; mix.length < models.length; i++) for (const k of kinds) if (models.filter(m => m === k)[i]) mix.push(k);
+    const cache = {}, done = n => cache[n] ??= Math.min(...seeds.map(s => simulate(Array.from({ length: n }, (_, i) => ['X' + i, mix[i % mix.length], f]), s).trips));
+    if (!need) { parts.push({ f, n: 0, need, got: 0, less: 0 }); continue; }
+    let hi = 1; while (done(hi) < need && hi < MAX_ROBOTS) hi = Math.min(MAX_ROBOTS, hi * 2);
+    if (done(hi) < need) return { ok: false, f, max: done(hi), need };
+    let lo = Math.floor(hi / 2); while (hi - lo > 1) { const m = (lo + hi) >> 1; if (done(m) >= need) hi = m; else lo = m; }
+    parts.push({ f, n: hi, need, got: done(hi), less: hi > 1 ? done(hi - 1) : 0 });
+  }
+  const total = parts.reduce((s, p) => s + p.n, 0);
+  return total > MAX_ROBOTS ? { ok: false, max: 0, need: tasks } : { ok: true, total, parts };
+}
+function minRobotsText(n) {
+  const r = minRobots(n), rule = POLICIES[state.view].name;
+  if (!r.ok) return `${fmtN(n)} tasks are too many: even ${MAX_ROBOTS} robots do not finish them by 23:00 with these docks.`;
+  const two = r.parts.length > 1, p = r.parts.filter(x => x.n).sort((a, b) => b.n - a.n)[0];
+  return `**${r.total} robot${r.total > 1 ? 's' : ''}** finish ${fmtN(n)} tasks by 23:00 with the ${rule}${two ? ` (${r.parts.map(x => `${x.n} on the ${MAP.floors[x.f].name.toLowerCase()}`).join(', ')})` : ''}. ` +
+    (p.n > 1 ? `With one robot less${two ? ` on the ${MAP.floors[p.f].name.toLowerCase()}` : ''}, only ${fmtN(p.less)} of ${fmtN(p.need)} are done. ` : '') +
+    'Tested on 3 random days with your mix of models. One task counts as one trip to a station.';
+}
+
+/* ---- Built-in commands (Turkish and English): used when the AI model is not connected ---- */
+const fold = s => s.toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/i̇/g, 'i');
+const VERB = /\b(add|ekle\w*|move|tasi\w*|put|koy\w*|remove|delete|sil\w*|kaldir\w*|cikar\w*|save|kaydet\w*|load|yukle\w*|ac|open|start|baslat\w*|basla|set|make|use|kullan\w*|olsun|yap\w*|turn|kapat\w*|show|goster\w*|clear|bosalt\w*|reset|sifirla\w*)\b/;
+const MODEL = t => /\b(lf|lf-?300|line follower|cizgi)/.test(t) ? 'lf300' : /\botto/.test(t) ? 'otto100' : /turtle/.test(t) ? 'turtlebot3' : /\bmir/.test(t) ? 'mir250' : null;
+const FLOORIN = t => /entrance|giris|lower|alt kat|2\. ?bodrum/.test(t) ? 0 : /upper|ust kat|1\. ?bodrum/.test(t) ? 1 : 'both';
+const num = (t, w) => { const m = new RegExp(`(\\d+)\\s*(?:x\\s*)?(?:[a-z0-9-]+\\s+)?(?:${w})`).exec(t); return m ? +m[1] : null; };
+function robotIn(t) {
+  const m = /\b([mlotc]\d+)\b/.exec(t); if (m && state.fleet.some(([id]) => id === m[1].toUpperCase())) return m[1].toUpperCase();
+  const n = /\brobot\s*#?(\d+)|\b(\d+)\s*(?:numarali|nolu|\. ?robot)/.exec(t); if (n) { const d = n[1] || n[2], hit = state.fleet.find(([id]) => id.slice(1) === d); return hit ? hit[0] : 'robot ' + d; }
+  return m ? m[1].toUpperCase() : null;
+}
+function timesIn(t) {
+  const out = [], re = /\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\b/g; let m;
+  const s = t.replace(/\b[a-z]\d+\b/g, ' ').replace(/robot\s*#?\d+/g, ' ').replace(/\d+\s*(numarali|nolu)/g, ' ');
+  while ((m = re.exec(s))) { let h = +m[1]; if (m[3] === 'pm' && h < 12) h += 12; if (h < 24) out.push(String(h).padStart(2, '0') + ':' + (m[2] || '00')); }
+  if (/\b(all day|butun gun|tum gun)\b/.test(t)) return ['07:00', '23:00'];
+  return out.slice(0, 2);
+}
+function parseCommand(raw) {
+  const t = fold(raw), acts = [], CH = 'charger|dock|station|sarj|istasyon', ids = (s, re) => [...s.matchAll(re)].map(m => m[0].toUpperCase());
+  if (/\b(min|minimum|fewest|smallest|least|en az|asgari|kac robot|how many robots)\b/.test(t) && /robot/.test(t) && !/\badd\b|ekle/.test(t)) return { min: num(t, 'task|gorev|job|\\bis\\b') };
+  if (/bottleneck|darbogaz|(many|lots of|cok|fazla)( \w+)? robot.*(few|less|az)( \w+)? (charger|dock|sarj|istasyon)/.test(t) && !/what|why|neden|nedir|where|nerede/.test(t)) {
+    return { actions: [{ type: 'setRobotCount', count: Math.min(MAX_ROBOTS, num(t, 'robot') || 40) }, { type: 'setDocksPerFloor', count: Math.max(1, Math.min(MAX_HUB, num(t, CH) || 1)) }, { type: 'setTopUpDocks', on: false }, { type: 'start' }], jam: true };
+  }
+  /* split into commands; a piece without a verb belongs to the one before it ("remove C2 and C3") */
+  const parts = []; for (const p of t.split(/\s*(?:;|\n|,|\band\b|\bve\b|\bthen\b|\bsonra\b)\s*/).filter(Boolean)) { if (parts.length && !VERB.test(p) && !/out of service|servis disi|tamir|repair/.test(p)) parts[parts.length - 1] += ' ' + p; else if (parts.length && !VERB.test(parts[parts.length - 1]) && !/service|servis|repair|tamir|bakim|ariza/.test(parts[parts.length - 1])) parts[parts.length - 1] += ' ' + p; else parts.push(p); }
+  for (const p of parts) {
+    const c = ids(p, /\bc\d+\b/g).filter(x => !state.fleet.some(([id]) => id === x)), s = ids(p, /\bs\d+\b/g), del = /\b(remove|delete|sil|kaldir|cikar)/.test(p), add = /\b(add|ekle|koy|put|new|yeni)/.test(p);
+    if (/back in service|serviste olsun|tekrar servis|clear repair|bakimi (sil|kaldir)/.test(p)) acts.push({ type: 'clearRepairs', robot: robotIn(p) || undefined });
+    else if (/out of service|repair|servis disi|tamir|bakim|arizali|bozuk|maintenance/.test(p)) { const [from, to] = timesIn(p); acts.push({ type: 'setRepair', robot: robotIn(p) || '?', from: from || '', to: to || '', reason: /batarya|battery|pil/.test(p) ? 'battery' : /motor/.test(p) ? 'motor' : 'check' }); }
+    else if (/scenario|senaryo/.test(p) && /save|kaydet/.test(p)) { const q = /["“'«](.+?)["”'»]/.exec(raw) || /(?:save|kaydet)\b.*?(?:\bas\b|:)\s*(.+)$/i.exec(raw); acts.push({ type: 'saveScenario', name: q ? q[1].trim() : `${state.fleet.length} robots, ${worlds.smart.docks.length} docks` }); }
+    else if (/scenario|senaryo/.test(p) && /load|open|yukle|\bac\b/.test(p)) { const q = /["“'«](.+?)["”'»]/.exec(raw) || /(?:scenario|senaryo\w*)\s+(.+?)(?:\s+(?:yükle|aç))?$/i.exec(raw); acts.push({ type: 'loadScenario', name: q ? q[1].trim() : '' }); }
+    else if (/\b(task|gorev|job)/.test(p)) acts.push(del || /clear|bosalt/.test(p) ? { type: 'clearTasks' } : { type: 'addTasks', count: num(p, '(?:[a-z]+ )?(?:task|gorev|job)') || 1, kind: /patrol|devriye/.test(p) ? 'patrol' : /pickup|toplama/.test(p) ? 'pickup' : 'delivery' });
+    else if (/top-?up|ek sarj/.test(p)) acts.push({ type: 'setTopUpDocks', on: !/\boff\b|kapat|remove|kaldir/.test(p) });
+    else if (c.length && s.length) for (const id of c) acts.push({ type: 'moveCharger', id, near: s[0] });
+    else if (c.length && (del || /kapat|turn off|close/.test(p))) for (const id of c) acts.push({ type: 'removeCharger', id });
+    else if (/reset|sifirla/.test(p) && new RegExp(CH).test(p)) acts.push({ type: 'resetDocks' });
+    else if (new RegExp(CH).test(p) && s.length && add) acts.push({ type: 'addCharger', near: s[0] });
+    else if (new RegExp(CH).test(p) && num(p, CH)) acts.push({ type: 'setDocksPerFloor', count: num(p, CH) });
+    else if (/robot|\bmir|\blf|otto|turtle|\b[mlot]\d+\b/.test(p)) {
+      const id = robotIn(p), n = num(p.replace(/mir ?250|lf-? ?300|otto ?100|turtlebot ?3/g, 'robot'), 'robot');
+      if (id && del) acts.push({ type: 'removeRobot', robot: id });
+      else if (id && FLOORIN(p) !== 'both') acts.push({ type: 'moveRobot', robot: id, floor: FLOORIN(p) });
+      else if (n && del) acts.push({ type: 'setRobotCount', count: Math.max(1, state.fleet.length - n) });
+      else if (n && add) acts.push({ type: 'addRobots', model: MODEL(p) || 'mir250', count: n, floor: FLOORIN(p) });
+      else if (n) acts.push({ type: 'setRobotCount', count: n });
+    }
+    else if (/\b(simple|basit|smart|akilli|cooperative|isbirlik\w*|ai engine|yapay zeka)\b/.test(p)) acts.push({ type: 'setPolicy', policy: /simple|basit/.test(p) ? 'baseline' : /smart|akilli/.test(p) ? 'smart' : /coop|isbirlik/.test(p) ? 'coop' : 'ai' });
+    else if (/\b(start|basla|baslat)/.test(p)) acts.push({ type: 'start' });
+  }
+  return { actions: acts };
+}
+
+/* ---- Chat panel ---- */
+const chat = { ai: null, plan: null, busy: false, log: [] };
+const EXAMPLES = ['Make many robots and few chargers to create a bottleneck', 'What is the minimum number of robots for 600 tasks?', 'Put robot 3 out of service from 12:00 to 15:00', 'Move charger C1 next to S5'];
+const md = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+function say(who, html) { const d = document.createElement('div'); d.className = 'cmsg ' + who; d.innerHTML = html; $('chatLog').append(d); $('chatLog').scrollTop = 1e6; return d; }
+function openChat(on = true) {
+  $('chat').hidden = !on; $('chatBtn').hidden = on; if (!on) return;
+  if (!$('chatLog').children.length) { say('bot', 'Tell me what to change, in English or Turkish. I show you the plan before anything happens.'); const d = say('ex', EXAMPLES.map(x => `<button type="button">${x}</button>`).join('')); d.onclick = e => { const b = e.target.closest('button'); if (b) askAssistant(b.textContent); }; }
+  if (chat.ai === null) checkAi(); $('chatIn').focus();
+}
+async function checkAi() {
+  chat.ai = false;
+  if (location.protocol.startsWith('http')) try { const r = await fetch('/api/assistant'); if (r.ok && (r.headers.get('content-type') || '').includes('json')) chat.ai = !!(await r.json()).ready; } catch (e) { /* no server: built-in commands */ }
+  $('chatMode').textContent = chat.ai ? 'AI model connected' : 'Built-in commands';
+}
+/* Short facts the model needs. No personal data. */
+function chatContext() {
+  const w = worlds[state.view];
+  return { time: fmtClock(state.simT), policy: state.view, map: MAP.key, robots: state.fleet.map(([id, k, f]) => `${id}:${k}:${f}`).join(' '), docks: w.docks.map(d => `${d.name}:floor${d.f}`).join(' '), stations: STATIONS.map(s => `${s.id}:floor${s.floor}:${s.name}`).join('; '),
+    tasksInList: state.tasks, repairs: state.repairs.map(x => `${x.robot} ${repairText(x)}`), scenarios: Object.keys(scenarios()), models: Object.keys(PROFILES), today: { availability: +w.availability().toFixed(1), waitingMinutes: w.waitMin, waitingNow: w.queue.length, longestQueue: Math.max(0, ...w.qHist), ranFlat: w.flat, tripsDone: w.trips } };
+}
+/* Also used by Zeynep's "Ask AI" button: openChat(); askAssistant('Why was charger C2 busy today?') */
+async function askAssistant(text) {
+  text = String(text).trim().slice(0, 500); if (!text || chat.busy) return;
+  if (chat.plan) { chat.plan.remove(); chat.plan = null; }
+  say('me', md(text)); chat.busy = true; const wait = say('bot', 'Working on it…');
+  let out = null;
+  if (chat.ai) try {
+    const r = await fetch('/api/assistant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, context: chatContext(), history: chat.log.slice(-6) }) });
+    if (r.ok) out = await r.json();
+  } catch (e) { /* fall back to the built-in commands */ }
+  if (!out) out = parseCommand(text);
+  const calc = out.min !== undefined || out.minRobotsFor !== undefined;
+  if (calc) { wait.textContent = 'Running test days…'; await new Promise(r => setTimeout(r, 30)); }
+  wait.remove(); chat.busy = false;
+  let reply = String(out.reply || '');
+  if (calc) { const given = +(out.min ?? out.minRobotsFor) || state.tasks, n = Math.min(100000, given || 600); reply = (given ? '' : 'The task list is empty, so I used 600 tasks. ') + minRobotsText(n); }
+  chat.log.push({ role: 'user', content: text }, { role: 'assistant', content: reply || 'Plan shown.' });
+  if (reply) say('bot', md(reply));
+  const acts = (Array.isArray(out.actions) ? out.actions : []).slice(0, 20).filter(a => a && Object.hasOwn(ACTIONS, a.type)).map(a => { const b = { ...a }; for (const k of ['robot', 'id', 'near']) if (typeof b[k] === 'string' && b[k] !== '?') b[k] = /^robot /.test(b[k]) ? b[k] : b[k].toUpperCase(); return b; });
+  if (acts.length) showPlan(acts, out.jam);
+  else if (!reply) say('bot', 'I did not understand that. Try one of these: add 10 robots, remove C2, move C4 next to S5, add 10 delivery tasks, or L2 out of service from 12:00 to 15:00.');
+}
+function showPlan(acts, jam) {
+  const rows = acts.map(a => { let err; try { err = a.robot === '?' ? 'Say which robot, for example M3.' : ACTIONS[a.type].check(a); } catch (e) { err = 'I could not read this step.'; } return { a, err }; }), ok = rows.filter(r => !r.err), restart = ok.some(r => !ACTIONS[r.a.type].live);
+  if (!ok.length) { say('bot', rows.map(r => esc(r.err)).join('<br>')); return; }
+  const d = say('plan', `<b>Planned changes</b><ul>${rows.map(r => r.err ? `<li class="no">${esc(r.err)}</li>` : `<li>${esc(ACTIONS[r.a.type].text(r.a))}</li>`).join('')}</ul>${restart && state.simT > 0 ? '<small>Today starts again from 07:00.</small>' : ''}<div class="cbtn"><button class="btn primary sm" data-y>Apply</button><button class="btn sm" data-n>Cancel</button></div>`);
+  chat.plan = d;
+  d.querySelector('[data-n]').onclick = () => { d.remove(); chat.plan = null; say('bot', 'Cancelled. Nothing changed.'); };
+  d.querySelector('[data-y]').onclick = () => { chat.plan = null; d.querySelector('.cbtn').remove(); applyActions(ok.map(r => r.a), jam); };
+}
+function applyActions(acts, jam) {
+  const failed = [];
+  for (const a of acts) { const A = ACTIONS[a.type]; if (A.check(a) && a.type !== 'loadScenario') { failed.push(A.check(a)); continue; } A.run(a); if (!A.live) reset(); }   /* reset after each step so the next check sees the new setup */
+  save(); lastKey = '';
+  const go = acts.some(a => a.type === 'start'), lines = [];
+  if (failed.length) lines.push('Not done: ' + failed.join(' ') + (failed.length < acts.length ? '\nThe rest is done.' : ''));
+  if (jam) {
+    const w = simulate(state.fleet), peak = Math.max(...w.qHist);
+    lines.push(`Scenario ready: **${state.fleet.length} robots, ${w.docks.length} docks**. The test day shows up to **${peak} robots waiting** at once and ${fmtN(w.waitMin)} minutes of waiting in total. Watch the red counters on the floor buttons.`);
+  } else if (!failed.length) lines.push(acts.some(a => a.type === 'addTasks') ? `Done. The list has ${fmtN(state.tasks)} tasks. I use it for the minimum-robots question; robots will drive these tasks once Öykü's task system is connected.` : 'Done.');
+  say('bot', md(lines.join('\n')));
+  if (go) { if (state.page !== 'live') showPage('live'); state.asked = true; if (!state.estop && worlds.smart.t < DAY_MIN) { state.running = true; setPlay(); } }
+}
+$('chatBtn').onclick = () => openChat(true); $('chatX').onclick = () => openChat(false);
+$('chatForm').onsubmit = e => { e.preventDefault(); const v = $('chatIn').value; $('chatIn').value = ''; askAssistant(v); };
+
 /* ======================= LOOP ======================= */
 let last = performance.now();
 function frame(now) {
@@ -2021,8 +2351,9 @@ function stationRows() {
   const m = MAP.unit === 'm', c = n => m ? [+(NODES[n][0] / PX_M).toFixed(1), +(PLANS.height - NODES[n][1] / PX_M).toFixed(1)] : NODES[n], d = (a, b) => m ? +(DIST[a][b] / PX_M).toFixed(1) : Math.round(DIST[a][b]);
   const rows = [];
   MAP.floors.forEach((F, i) => {
-    const hub = [`${F.padNames[0]}–${F.padNames[2]}`, m ? F.data.hub.name : 'Charging hub, robot room', 'Charger + waiting', F.hub], top = [F.padNames[3], m ? 'Top-up dock (proposed)' : 'North courtyard junction (proposed)', 'Charger, top-ups only', F.top];
-    for (const [id, name, type, n] of [hub, top, ...STATIONS.filter(s => s.floor === i).map(s => [s.id, s.name, 'Task station', s.node])]) rows.push([id, F.short, name, type, ...c(n), d(n, F.hub), d(n, F.top)]);
+    const D = worlds.smart.docks.filter(x => x.f === i), tops = D.filter(x => x.top), dTop = n => tops.length ? Math.min(...tops.map(x => d(n, x.node))) : '–';
+    const hub = [D.filter(x => !x.top).map(x => x.name).join(', '), m ? F.data.hub.name : 'Charging hub, robot room', 'Charger + waiting', F.hub];
+    for (const [id, name, type, n] of [hub, ...tops.map(x => [x.name, m ? 'Stand-alone dock (proposed)' : 'North courtyard junction (proposed)', 'Charger, top-ups only', x.node]), ...STATIONS.filter(s => s.floor === i).map(s => [s.id, s.name, 'Task station', s.node])]) rows.push([id, F.short, name, type, ...c(n), d(n, F.hub), dTop(n)]);
   });
   return { head: ['ID', 'Floor', 'Place', 'Type', `x (${MAP.unit})`, `y (${MAP.unit})`, `Trip to hub (${MAP.unit})`, `Trip to top-up dock (${MAP.unit})`], rows };
 }
@@ -2031,10 +2362,10 @@ function buildStations() {
   $('stTbl').innerHTML = '<thead><tr>' + head.map((h, i) => `<th${i > 3 ? ' class="r"' : ''}>${h}</th>`).join('') + '</tr></thead><tbody>' +
     rows.map(r => '<tr>' + r.map((v, i) => `<td${i > 3 ? ' class="r"' : i === 1 || i === 3 ? ' class="muted"' : ''}>${i ? esc(v) : `<b>${v}</b>`}</td>`).join('') + '</tr>').join('') + '</tbody>';
   $('stCards').innerHTML = MAP.floors.map((F, f) => {
-    const N = Object.keys(NODES).filter(n => NODE_FLOOR[n] === f), S = STATIONS.filter(x => x.floor === f).map(x => x.node), near = n => Math.min(DIST[n][F.hub], DIST[n][F.top]);
+    const N = Object.keys(NODES).filter(n => NODE_FLOOR[n] === f), S = STATIONS.filter(x => x.floor === f).map(x => x.node), near = n => Math.min(...worlds.smart.docks.filter(x => x.f === f).map(x => DIST[n][x.node]));
     const v = x => Math.round(mapDist(x)), mean = g => S.reduce((a, n) => a + g(n), 0) / S.length;
-    return `<div><b>${v(mean(n => DIST[n][F.hub]))} → ${v(mean(near))} ${u}</b><small>${F.name}: average trip from a task station to a dock, without → with ${F.padNames[3]}</small></div>
-      <div><b>${v(Math.max(...N.map(n => DIST[n][F.hub])))} → ${v(Math.max(...N.map(near)))} ${u}</b><small>${F.name}: longest trip to a dock, without → with ${F.padNames[3]}</small></div>`;
+    return `<div><b>${v(mean(n => DIST[n][F.hub]))} → ${v(mean(near))} ${u}</b><small>${F.name}: average trip from a task station to a dock, hub only → all docks</small></div>
+      <div><b>${v(Math.max(...N.map(n => DIST[n][F.hub])))} → ${v(Math.max(...N.map(near)))} ${u}</b><small>${F.name}: longest trip to a dock, hub only → all docks</small></div>`;
   }).join('');
 }
 applyTheme(); buildKpis(); reset();
